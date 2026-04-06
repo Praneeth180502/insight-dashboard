@@ -47,6 +47,13 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        kpi: {
+          blue: "hsl(var(--kpi-blue))",
+          green: "hsl(var(--kpi-green))",
+          orange: "hsl(var(--kpi-orange))",
+          purple: "hsl(var(--kpi-purple))",
+        },
+        "table-header": "hsl(var(--table-header))",
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
