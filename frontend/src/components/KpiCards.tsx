@@ -1,4 +1,5 @@
 import { Users, Clock, BarChart3, FolderKanban } from "lucide-react";
+import { motion } from "framer-motion";
 import type { DashboardData } from "@/lib/parseExcel";
 
 interface Props {
@@ -34,9 +35,11 @@ export default function KpiCards({ data }: Props) {
         }
 
         return (
-          <div
+          <motion.div
             key={c.key}
-            className={`${c.color} rounded-lg p-5 flex items-center gap-4 shadow-sm animate-in fade-in duration-300`}
+            whileHover={{ scale: 1.05, boxShadow: "0px 10px 20px rgba(0,0,0,0.2)", y: -2 }}
+            transition={{ type: "spring", stiffness: 300, damping: 20 }}
+            className={`${c.color} rounded-lg p-5 flex items-center gap-4 shadow-sm animate-in fade-in duration-300 relative z-10 cursor-default`}
           >
             <div className="bg-primary-foreground/20 rounded-full p-3">
               <c.icon className="h-6 w-6 text-primary-foreground" />
@@ -47,7 +50,7 @@ export default function KpiCards({ data }: Props) {
                 {data[c.key]}
               </p>
             </div>
-          </div>
+          </motion.div>
         );
       })}
     </div>

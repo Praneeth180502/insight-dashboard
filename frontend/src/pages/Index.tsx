@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
-import { Upload, Zap, Plus, X } from "lucide-react";
+import { Upload, Zap, Plus, X, RefreshCw } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { parseExcelFile, mergeDashboardData, type DashboardData, type ProjectMetrics } from "@/lib/parseExcel";
@@ -10,6 +10,7 @@ import JsonView from "@/components/JsonView";
 import DashboardCharts from "@/components/DashboardCharts";
 import NotificationCenter from "@/components/NotificationCenter";
 import { useToast } from "@/hooks/use-toast";
+import TaskView from "@/components/TaskView";
 
 const INITIAL_DATA: DashboardData = {
   users: [],
@@ -41,6 +42,46 @@ export default function Index() {
     setSelectedProject(null);
   };
 
+  const API_BASE = "http://localhost:8000";
+
+  const handleSyncFromBackend = useCallback(async () => {
+    setLoading(true);
+    setErrorDetails(null);
+    try {
+      const res = await fetch(`${API_BASE}/api/dashboard`);
+      if (!res.ok) throw new Error(`Server responded with ${res.status}`);
+      const backendData = await res.json();
+      if (backendData.error) throw new Error(backendData.error);
+
+      // Merge with any existing local changes if present
+      const incoming: DashboardData = {
+        users: backendData.users || [],
+        projects: backendData.projects || [],
+        projectNames: backendData.projectNames || [],
+        totalEmployees: backendData.totalEmployees || 0,
+        totalAvailability: backendData.totalAvailability || 0,
+        totalAllocation: backendData.totalAllocation || 0,
+        projectCount: backendData.projectCount || 0,
+        rawRows: backendData.rawRows || [],
+      };
+
+      if (data.users.length > 0 || data.projects.length > 0) {
+        const merged = mergeDashboardData([incoming, data]);
+        setData(merged);
+        setOriginalData(merged);
+      } else {
+        setData(incoming);
+        setOriginalData(incoming);
+      }
+
+      toast({ title: "Synced", description: `Loaded ${incoming.totalEmployees} employees and ${incoming.projectCount} projects from database.` });
+    } catch (err: any) {
+      setErrorDetails(err.message);
+      toast({ title: "Sync Failed", description: err.message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  }, [toast, data]);
 
 
   const handleFile = useCallback(
@@ -554,6 +595,14 @@ export default function Index() {
           <div className="flex items-center gap-3">
             <NotificationCenter data={data} />
             <div className="h-8 w-px bg-border/60 mx-2 hidden sm:block" />
+            <button
+              onClick={handleSyncFromBackend}
+              disabled={loading}
+              className="hidden sm:flex items-center gap-2.5 px-6 py-3 rounded-2xl border border-primary/20 bg-primary/5 hover:bg-primary/10 transition-all text-xs font-black uppercase tracking-widest text-primary shadow-sm hover:shadow-md active:scale-95 disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              <span>{loading ? "Syncing..." : "Sync Intelligence"}</span>
+            </button>
             <label className="cursor-pointer">
               <input
                 type="file"
@@ -562,9 +611,9 @@ export default function Index() {
                 className="hidden"
                 onChange={handleFile}
               />
-              <div className="hidden sm:flex items-center gap-2.5 px-6 py-3 rounded-2xl border border-primary/20 bg-primary/5 hover:bg-primary/10 transition-all text-xs font-black uppercase tracking-widest text-primary shadow-sm hover:shadow-md active:scale-95">
+              <div className="hidden sm:flex items-center gap-2.5 px-5 py-3 rounded-2xl border border-border/40 bg-muted/30 hover:bg-muted/50 transition-all text-xs font-black uppercase tracking-widest text-muted-foreground shadow-sm hover:shadow-md active:scale-95">
                 <Upload className="h-4 w-4" />
-                <span>{loading ? "Processing..." : "Sync Intelligence"}</span>
+                <span>Upload File</span>
               </div>
             </label>
           </div>
@@ -645,17 +694,23 @@ export default function Index() {
                     >
                       Project View
                     </TabsTrigger>
+                    <TabsTrigger 
+                      value="tasks" 
+                      className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-lg rounded-xl px-8 py-2.5 transition-all font-bold text-sm"
+                    >
+                      Task View
+                    </TabsTrigger>
                   </TabsList>
                   
                   {activeTab === "user" ? (
                     <Button variant="default" className="w-full sm:w-auto gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20 px-8 py-6 rounded-2xl font-black transition-all hover:scale-[1.02] active:scale-95" onClick={() => setIsAddUserOpen(true)}>
                       <Plus className="h-5 w-5" /> New Member
                     </Button>
-                  ) : (
+                  ) : activeTab === "project" ? (
                     <Button variant="default" className="w-full sm:w-auto gap-2 bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20 px-8 py-6 rounded-2xl font-black transition-all hover:scale-[1.02] active:scale-95" onClick={() => setIsAddProjectOpen(true)}>
                       <Plus className="h-5 w-5" /> New Project
                     </Button>
-                  )}
+                  ) : null}
                 </div>
 
                 <TabsContent value="user">
@@ -694,6 +749,9 @@ export default function Index() {
                     onUpdateUserGlobal={(userName, updates) => handleUpdateUserBasicData(userName, updates)}
                     onUpdateProjectMetrics={(metrics) => selectedProject && handleUpdateProjectMetrics(selectedProject, metrics)}
                   />
+                </TabsContent>
+                <TabsContent value="tasks">
+                  <TaskView users={data.users} />
                 </TabsContent>
               </Tabs>
 

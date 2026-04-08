@@ -109,8 +109,17 @@ All colors MUST be HSL.
     scroll-behavior: smooth;
   }
 
+  @font-face {
+    font-family: 'Adani';
+    src: url('/adani.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+  }
+
   body {
     @apply bg-background text-foreground;
+    font-family: 'Adani', sans-serif;
     font-feature-settings: "rlig" 1, "calt" 1;
     overflow-x: hidden;
   }

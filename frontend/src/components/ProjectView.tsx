@@ -1,5 +1,6 @@
 import { CheckCircle2, Flag, CalendarDays, Hash, BarChart4, Users, Plus, X, Globe, FileText, Building, UserCheck, Briefcase, Check, Pencil, Clock, Zap, Trash2, PieChart as PieIcon } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
+import { motion } from 'framer-motion';
 import { Progress } from "@/components/ui/progress";
 import {
   Dialog,
@@ -462,7 +463,11 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                         labelColors = "text-white/80";
                         
                         return (
-                          <div className={`group border rounded-lg p-4 flex items-center gap-3 relative transition-all hover:scale-[1.02] shadow-md h-full ${statusColors}`}>
+                          <motion.div 
+                            whileHover={{ scale: 1.05, boxShadow: "0px 10px 20px rgba(0,0,0,0.2)", y: -2 }}
+                            transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                            className={`group border rounded-lg p-4 flex items-center gap-3 relative transition-colors shadow-md h-full ${statusColors}`}
+                          >
                              <div className={`p-2.5 rounded-full ${iconColors} shrink-0`}>
                                <CheckCircle2 className="h-5 w-5" />
                              </div>
@@ -497,12 +502,16 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                                  </p>
                                )}
                              </div>
-                          </div>
+                          </motion.div>
                         );
                       })()}
 
                       {p.metrics.sprint && (
-                        <div className="group bg-indigo-600 border-transparent rounded-lg p-4 flex items-center gap-3 relative transition-all hover:scale-[1.02] shadow-md text-white h-full">
+                        <motion.div 
+                          whileHover={{ scale: 1.05, boxShadow: "0px 10px 20px rgba(0,0,0,0.2)", y: -2 }}
+                          transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                          className="group bg-indigo-600 border-transparent rounded-lg p-4 flex items-center gap-3 relative transition-colors shadow-md text-white h-full"
+                        >
                           <div className="bg-white/20 rounded-full p-2.5 shrink-0">
                             <Flag className="h-5 w-5 text-white" />
                           </div>
@@ -527,11 +536,15 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                               </p>
                             )}
                           </div>
-                        </div>
+                        </motion.div>
                       )}
 
                       {p.metrics.totalStoryPts !== undefined && (
-                        <div className="bg-amber-600 border-transparent rounded-lg p-4 flex items-center gap-3 transition-all hover:scale-[1.02] shadow-md text-white group relative h-full">
+                        <motion.div 
+                          whileHover={{ scale: 1.05, boxShadow: "0px 10px 20px rgba(0,0,0,0.2)", y: -2 }}
+                          transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                          className="bg-amber-600 border-transparent rounded-lg p-4 flex items-center gap-3 transition-colors shadow-md text-white group relative h-full"
+                        >
                           <div className="bg-white/20 rounded-full p-2.5 shrink-0">
                             <Zap className="h-5 w-5 text-white" />
                           </div>
@@ -579,11 +592,15 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                             </div>
                           </div>
                           <Pencil className="h-3 w-3 absolute top-2 right-2 opacity-0 group-hover:opacity-60 text-white" />
-                        </div>
+                        </motion.div>
                       )}
 
                       {p.metrics.estHours !== undefined && (
-                        <div className="group bg-sky-700 border-transparent rounded-lg p-4 flex items-center gap-3 transition-all hover:scale-[1.02] shadow-md text-white relative h-full">
+                        <motion.div 
+                          whileHover={{ scale: 1.05, boxShadow: "0px 10px 20px rgba(0,0,0,0.2)", y: -2 }}
+                          transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                          className="group bg-sky-700 border-transparent rounded-lg p-4 flex items-center gap-3 transition-colors shadow-md text-white relative h-full"
+                        >
                           <div className="bg-white/20 rounded-full p-2.5 shrink-0">
                             <Clock className="h-5 w-5 text-white" />
                           </div>
@@ -615,8 +632,75 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                             </div>
                           </div>
                           <Pencil className="h-3 w-3 absolute top-2 right-2 opacity-0 group-hover:opacity-60 text-white" />
-                        </div>
+                        </motion.div>
                       )}
+
+                      {(p.metrics.startDate !== undefined || p.metrics.endDate !== undefined) && (() => {
+                        const formatExcelDate = (val: any) => {
+                          if (!val) return "N/A";
+                          if (typeof val === 'string' && isNaN(Number(val))) return val;
+                          const num = Number(val);
+                          if (isNaN(num)) return "N/A";
+                          const date = new Date(new Date(1899, 11, 30).getTime() + num * 86400000);
+                          return date.toLocaleDateString("en-GB", { day: '2-digit', month: 'short', year: 'numeric' });
+                        };
+                        return (
+                          <motion.div 
+                            whileHover={{ scale: 1.05, boxShadow: "0px 10px 20px rgba(0,0,0,0.2)", y: -2 }}
+                            transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                            className="group bg-teal-600 border-transparent rounded-lg p-4 flex items-center gap-3 transition-colors shadow-md text-white relative h-full"
+                          >
+                            <div className="bg-white/20 rounded-full p-2.5 shrink-0">
+                              <CalendarDays className="h-5 w-5 text-white" />
+                            </div>
+                            <div className="flex-1 overflow-hidden">
+                              <p className="text-[10px] font-bold uppercase tracking-wider text-white/80">Timeline</p>
+                              <div className="flex items-center gap-2 mt-0.5">
+                                <div className="flex-1 overflow-hidden" title="Start Date">
+                                  {editingMetric === 'startDate' ? (
+                                    <input 
+                                      autoFocus type="date" 
+                                      className="bg-transparent border-b border-white/30 outline-none w-full font-bold text-[11px] text-white" 
+                                      value={metricValue} 
+                                      onChange={e => setMetricValue(e.target.value)} 
+                                      onBlur={() => { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ startDate: metricValue }); setEditingMetric(null); }} 
+                                      onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ startDate: metricValue }); setEditingMetric(null); } }} 
+                                    />
+                                  ) : (
+                                    <p 
+                                      className="text-[11px] font-bold text-white cursor-pointer hover:underline truncate"
+                                      onClick={() => { setEditingMetric('startDate'); setMetricValue(typeof p.metrics!.startDate === 'string' ? p.metrics!.startDate : ""); }}
+                                    >
+                                      {formatExcelDate(p.metrics.startDate)}
+                                    </p>
+                                  )}
+                                </div>
+                                <span className="text-white/50 text-[10px] font-black shrink-0">-</span>
+                                <div className="flex-1 overflow-hidden" title="End Date">
+                                  {editingMetric === 'endDate' ? (
+                                    <input 
+                                      autoFocus type="date" 
+                                      className="bg-transparent border-b border-white/30 outline-none w-full font-bold text-[11px] text-white" 
+                                      value={metricValue} 
+                                      onChange={e => setMetricValue(e.target.value)} 
+                                      onBlur={() => { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ endDate: metricValue }); setEditingMetric(null); }} 
+                                      onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ endDate: metricValue }); setEditingMetric(null); } }} 
+                                    />
+                                  ) : (
+                                    <p 
+                                      className="text-[11px] font-bold text-white cursor-pointer hover:underline truncate"
+                                      onClick={() => { setEditingMetric('endDate'); setMetricValue(typeof p.metrics!.endDate === 'string' ? p.metrics!.endDate : ""); }}
+                                    >
+                                      {formatExcelDate(p.metrics.endDate)}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                            <Pencil className="h-3 w-3 absolute top-2 right-2 opacity-0 group-hover:opacity-60 text-white" />
+                          </motion.div>
+                        );
+                      })()}
 
                       {/* Render Custom Dynamic KPIs */}
                       {Object.entries(p.metrics).map(([key, value]) => {
@@ -624,16 +708,21 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                         if (systemKeys.includes(key) || typeof value === 'object') return null;
                         
                         return (
-                          <div key={key} className="bg-slate-800 border border-slate-700 rounded-lg p-4 flex items-center gap-3 transition-all hover:scale-[1.02] shadow-md text-white group relative h-full">
-                             <div className="bg-white/10 rounded-full p-2.5 shrink-0">
-                               <BarChart4 className="h-5 w-5 text-slate-300" />
+                          <motion.div 
+                            key={key} 
+                            whileHover={{ scale: 1.05, boxShadow: "0px 10px 20px rgba(0,0,0,0.1)", y: -2 }}
+                            transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                            className="bg-card border border-border rounded-lg p-4 flex items-center gap-3 transition-colors shadow-md text-foreground group relative h-full"
+                          >
+                             <div className="bg-primary/10 rounded-full p-2.5 shrink-0">
+                               <BarChart4 className="h-5 w-5 text-primary" />
                              </div>
                              <div className="flex-1 overflow-hidden">
-                               <p className="text-fluid-xs font-bold uppercase tracking-wider text-slate-400">{key}</p>
+                               <p className="text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">{key}</p>
                                {editingMetric === key ? (
                                   <input 
                                     autoFocus
-                                    className="bg-transparent border-b border-white/30 outline-none w-full font-black text-fluid-lg text-white"
+                                    className="bg-transparent border-b border-primary/30 outline-none w-full font-black text-fluid-lg text-foreground"
                                     value={metricValue}
                                     onChange={e => setMetricValue(e.target.value)}
                                     onBlur={() => { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ [key]: metricValue }); setEditingMetric(null); }}
@@ -642,7 +731,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                                ) : (
                                  <div className="flex items-center justify-between">
                                    <p 
-                                     className="text-fluid-lg font-black text-white cursor-pointer hover:underline truncate"
+                                     className="text-fluid-lg font-black text-foreground cursor-pointer hover:underline truncate"
                                      onClick={() => { setEditingMetric(key); setMetricValue(String(value)); }}
                                    >
                                      {String(value)}
@@ -650,14 +739,14 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                                    </p>
                                    <button 
                                      onClick={() => { if (confirm(`Remove custom KPI ${key}?`)) { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ [key]: null }); } }}
-                                     className="p-1 text-slate-500 hover:text-rose-400 opacity-0 group-hover:opacity-100 transition-opacity"
+                                     className="p-1 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
                                    >
                                      <Trash2 className="h-3 w-3" />
                                    </button>
                                  </div>
                                )}
                              </div>
-                          </div>
+                          </motion.div>
                         );
                       })}
 
@@ -715,26 +804,26 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                 )}
               </div>
               
-              <div className="p-6">
-                <div className="space-y-6 mb-8">
+              <div className="p-6 space-y-8">
+                {/* Unified Project Oversight Area */}
+                <div className="bg-card border border-border/60 rounded-[2rem] p-8 shadow-xl">
                   {/* Project Overall Completion (Single Bar) */}
-                  <div className="p-5 rounded-xl bg-emerald-500/5 border border-emerald-500/10 shadow-sm transition-all hover:bg-emerald-500/10">
-                    <div className="flex justify-between text-[11px] text-muted-foreground mb-3 font-bold uppercase tracking-wider">
-                      <span className="flex items-center gap-2"><Zap className="h-3.5 w-3.5 text-emerald-500" /> Overall Project Completion</span>
-                      <span className="text-emerald-700 text-sm font-black">{p.metrics?.manualPercent || 0}%</span>
+                  <div className="mb-10">
+                    <div className="flex justify-between text-[11px] text-muted-foreground mb-4 font-black uppercase tracking-[0.2em]">
+                      <span className="flex items-center gap-3"><Zap className="h-4 w-4 text-emerald-500" /> Overall Project Completion</span>
+                      <span className="text-emerald-700 text-sm font-black tracking-tighter">{p.metrics?.manualPercent || 0}%</span>
                     </div>
                     <Progress 
                       value={p.metrics?.manualPercent || 0} 
-                      className="h-2 bg-muted shadow-inner [&>div]:bg-emerald-500" 
+                      className="h-3 bg-muted shadow-inner [&>div]:bg-emerald-500" 
                     />
                   </div>
-                </div>
 
-                <div className="flex items-center gap-2 mb-4">
-                  <Users className="h-4 w-4 text-primary" />
-                  <h4 className="text-sm font-semibold text-foreground uppercase tracking-wider">Team Member Allocation</h4>
-                </div>
-                <div className="divide-y divide-border">
+                  <div className="flex items-center gap-3 mb-6">
+                    <Users className="h-5 w-5 text-primary" />
+                    <h4 className="text-[11px] font-black text-foreground uppercase tracking-[0.25em]">Team Member Allocation</h4>
+                  </div>
+                  <div className="divide-y divide-border/40 bg-primary/[0.02] rounded-2xl overflow-hidden border border-border/40">
                   {p.users.map((u, i) => (
                     <div key={i} className="py-4 hover:bg-accent/5 transition-colors px-2 rounded-lg group">
                       <div className="flex items-center justify-between mb-2">
@@ -823,6 +912,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                   {p.users.length === 0 && (
                     <p className="py-4 text-sm text-muted-foreground italic text-center">No allocations assigned to this project.</p>
                   )}
+                  </div>
                   
                   {/* Add Member Section */}
                   <div className="mt-4 pt-4 border-t border-dashed border-border/50">
@@ -866,101 +956,101 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                       </button>
                     </div>
                   </div>
+                </div>
+              </div>
 
-                  {/* BOTTOM Section: Data Insights & Visualization */}
-                  <div className="mt-8 pt-8 border-t border-border">
-                    <div className="bg-muted/30 rounded-2xl p-8 border border-border/50 shadow-sm transition-all hover:bg-muted/40">
-                      <div className="flex flex-col md:flex-row items-center justify-between gap-8">
-                        <div className="flex-1 space-y-4">
-                          <div className="flex items-center gap-3">
-                            <div className="p-2.5 bg-primary/10 rounded-xl">
-                              <PieIcon className="h-6 w-6 text-primary" />
-                            </div>
-                            <div>
-                               <h4 className="text-lg font-black text-foreground uppercase tracking-wider">Execution Balance</h4>
-                               <p className="text-xs text-muted-foreground font-medium">Relative distribution of all tracked numeric project KPIs.</p>
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-2 gap-4 mt-6">
-                             <div className="bg-background/80 rounded-lg p-3 border border-border shadow-xs">
-                               <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1">Status</p>
-                               <span className="text-xs font-bold text-foreground">{p.metrics.status || "N/A"}</span>
-                             </div>
-                             <div className="bg-background/80 rounded-lg p-3 border border-border shadow-xs">
-                               <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1">Burn Velocity</p>
-                               <span className="text-xs font-bold text-emerald-600">{p.metrics.manualPercent || 0}%</span>
-                             </div>
-                          </div>
+              {/* BOTTOM Section: Data Insights & Visualization */}
+              <div className="mt-8 pt-8 border-t border-border">
+                <div className="bg-muted/30 rounded-2xl p-8 border border-border/50 shadow-sm transition-all hover:bg-muted/40">
+                  <div className="flex flex-col md:flex-row items-center justify-between gap-8">
+                    <div className="flex-1 space-y-4">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2.5 bg-primary/10 rounded-xl">
+                          <PieIcon className="h-6 w-6 text-primary" />
                         </div>
-                        
-                        <div className="w-full md:w-[350px] flex items-center justify-center">
-                          {(() => {
-                              const chartData = Object.entries(p.metrics)
-                                  .filter(([key, value]) => 
-                                      typeof value === 'number' && 
-                                      !['manualPercent', 'totalStoryPts', 'estHours', 'storyPtsPercent', 'completion'].includes(key) &&
-                                      value > 0
-                                  )
-                                  .map(([name, value]) => ({ 
-                                      name: name === 'burnedStoryPts' ? 'SP' : name === 'hoursBurned' ? 'Hours' : name, 
-                                      value 
-                                  }));
-
-                              if (chartData.length === 0) {
-                                  return (
-                                      <div className="flex flex-col items-center justify-center py-12 text-center border-2 border-dashed border-muted-foreground/10 rounded-2xl bg-background/20 w-full">
-                                          <BarChart4 className="h-8 w-8 text-muted-foreground/20 mb-2" />
-                                          <p className="text-[10px] text-muted-foreground/30 font-black uppercase">No visual data available</p>
-                                      </div>
-                                  );
-                              }
-
-                              const COLORS = [
-                                'hsl(var(--kpi-orange))', 
-                                'hsl(var(--kpi-green))', 
-                                '#f97316', 
-                                '#10b981', 
-                                '#ea580c', 
-                                '#059669'
-                              ];
-
-                              return (
-                                  <div className="h-[280px] w-full">
-                                      <ResponsiveContainer width="100%" height="100%">
-                                          <PieChart>
-                                              <Pie
-                                                  data={chartData}
-                                                  cx="50%"
-                                                  cy="50%"
-                                                  innerRadius={65}
-                                                  outerRadius={90}
-                                                  paddingAngle={5}
-                                                  dataKey="value"
-                                                  animationDuration={1800}
-                                                  animationBegin={0}
-                                              >
-                                                  {chartData.map((entry, index) => (
-                                                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} className="stroke-background stroke-[4px] hover:stroke-[6px] transition-all cursor-pointer outline-none" />
-                                                  ))}
-                                              </Pie>
-                                              <Tooltip 
-                                                  contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold' }}
-                                                  itemStyle={{ color: 'hsl(var(--foreground))' }}
-                                              />
-                                              <Legend 
-                                                  verticalAlign="bottom" 
-                                                  height={36}
-                                                  iconType="circle"
-                                                  iconSize={8}
-                                                  formatter={(value) => <span className="text-[10px] font-black uppercase text-muted-foreground ml-1.5">{value}</span>}
-                                              />
-                                          </PieChart>
-                                      </ResponsiveContainer>
-                                  </div>
-                              );
-                          })()}
+                        <div>
+                           <h4 className="text-lg font-black text-foreground uppercase tracking-wider">Execution Balance</h4>
+                           <p className="text-xs text-muted-foreground font-medium">Relative distribution of all tracked numeric project KPIs.</p>
                         </div>
                       </div>
+                      <div className="grid grid-cols-2 gap-4 mt-6">
+                         <div className="bg-background/80 rounded-lg p-3 border border-border shadow-xs">
+                           <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1">Status</p>
+                           <span className="text-xs font-bold text-foreground">{p.metrics.status || "N/A"}</span>
+                         </div>
+                         <div className="bg-background/80 rounded-lg p-3 border border-border shadow-xs">
+                           <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1">Burn Velocity</p>
+                           <span className="text-xs font-bold text-emerald-600">{p.metrics.manualPercent || 0}%</span>
+                         </div>
+                      </div>
+                    </div>
+                    
+                    <div className="w-full md:w-[350px] flex items-center justify-center">
+                      {(() => {
+                          const chartData = Object.entries(p.metrics)
+                              .filter(([key, value]) => 
+                                  typeof value === 'number' && 
+                                  !['manualPercent', 'totalStoryPts', 'estHours', 'storyPtsPercent', 'completion'].includes(key) &&
+                                  value > 0
+                              )
+                              .map(([name, value]) => ({ 
+                                  name: name === 'burnedStoryPts' ? 'SP' : name === 'hoursBurned' ? 'Hours' : name, 
+                                  value 
+                              }));
+
+                          if (chartData.length === 0) {
+                              return (
+                                  <div className="flex flex-col items-center justify-center py-12 text-center border-2 border-dashed border-muted-foreground/10 rounded-2xl bg-background/20 w-full">
+                                      <BarChart4 className="h-8 w-8 text-muted-foreground/20 mb-2" />
+                                      <p className="text-[10px] text-muted-foreground/30 font-black uppercase">No visual data available</p>
+                                  </div>
+                              );
+                          }
+
+                          const COLORS = [
+                            'hsl(var(--kpi-orange))', 
+                            'hsl(var(--kpi-green))', 
+                            '#f97316', 
+                            '#10b981', 
+                            '#ea580c', 
+                            '#059669'
+                          ];
+
+                          return (
+                              <div className="h-[280px] w-full">
+                                  <ResponsiveContainer width="100%" height="100%">
+                                      <PieChart>
+                                          <Pie
+                                              data={chartData}
+                                              cx="50%"
+                                              cy="50%"
+                                              innerRadius={65}
+                                              outerRadius={90}
+                                              paddingAngle={5}
+                                              dataKey="value"
+                                              animationDuration={1800}
+                                              animationBegin={0}
+                                          >
+                                              {chartData.map((entry, index) => (
+                                                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} className="stroke-background stroke-[4px] hover:stroke-[6px] transition-all cursor-pointer outline-none" />
+                                              ))}
+                                          </Pie>
+                                          <Tooltip 
+                                              contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold' }}
+                                              itemStyle={{ color: 'hsl(var(--foreground))' }}
+                                          />
+                                          <Legend 
+                                              verticalAlign="bottom" 
+                                              height={36}
+                                              iconType="circle"
+                                              iconSize={8}
+                                              formatter={(value) => <span className="text-[10px] font-black uppercase text-muted-foreground ml-1.5">{value}</span>}
+                                          />
+                                      </PieChart>
+                                  </ResponsiveContainer>
+                              </div>
+                          );
+                      })()}
                     </div>
                   </div>
                 </div>
@@ -972,3 +1062,4 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
     </div>
   );
 }
+

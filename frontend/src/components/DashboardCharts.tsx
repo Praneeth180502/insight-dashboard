@@ -101,6 +101,10 @@ export default function DashboardCharts({ data, selectedUser, selectedProject, a
                   <Cell fill="#EA580C" stroke="none" /> {/* Remaining - Orange */}
                 </Pie>
                 <Tooltip 
+                  formatter={(value: any, name: string) => {
+                    const percent = Math.round((Number(value) / (project.metrics!.estHours || 1)) * 100);
+                    return [`${value}h (${percent}%)`, name];
+                  }}
                   contentStyle={{ 
                     borderRadius: '12px', 
                     border: 'none', 
@@ -124,9 +128,9 @@ export default function DashboardCharts({ data, selectedUser, selectedProject, a
                  <p className="text-xl font-black text-emerald-600 dark:text-emerald-400">{burned}h</p>
               </div>
               <div className="text-center">
-                 <p className="text-[10px] uppercase font-bold text-muted-foreground">Efficiency</p>
-                 <p className="text-xl font-black text-orange-600 dark:text-orange-400">
-                   {Math.round((burned / (project.metrics.estHours || 1)) * 100)}%
+                 <p className="text-[10px] uppercase font-bold text-muted-foreground">Overall Project Completion</p>
+                 <p className="text-xl font-black text-emerald-600 dark:text-emerald-400">
+                   {project.metrics.manualPercent || 0}%
                  </p>
               </div>
           </div>

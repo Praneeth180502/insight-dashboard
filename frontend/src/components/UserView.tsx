@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import type { DashboardData, ProjectMetrics } from "@/lib/parseExcel";
 import { Lock, Unlock, Calendar as CalendarIcon, Save, Plus, X, Trash2, Clock, Check, RotateCcw, Monitor, MapPin, Briefcase, BarChart4, Pencil, UserCheck, PieChart as PieIcon, Info } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
+import { motion } from "framer-motion";
 import {
   Dialog,
   DialogContent,
@@ -322,7 +323,12 @@ export default function UserView({
                   <KpiItem label="Technology" value={u.tech} icon={<Monitor className="h-4 w-4" />} color="sky" onEdit={() => { setEditingMetric('tech'); setMetricValue(u.tech || ""); }} isEditing={editingMetric === 'tech'} metricValue={metricValue} setMetricValue={setMetricValue} onSave={() => { if (onAddUser) onAddUser({ ...u, tech: metricValue }); setEditingMetric(null); }} />
                   <KpiItem label="Location" value={u.location} icon={<MapPin className="h-4 w-4" />} color="slate" onEdit={() => { setEditingMetric('location'); setMetricValue(u.location || ""); }} isEditing={editingMetric === 'location'} metricValue={metricValue} setMetricValue={setMetricValue} onSave={() => { if (onAddUser) onAddUser({ ...u, location: metricValue }); setEditingMetric(null); }} />
                   {u.metrics && Object.entries(u.metrics).map(([key, value]) => (
-                    <div key={key} className="bg-card border border-border rounded-lg p-3 flex items-center gap-3 relative transition-all hover:scale-[1.02] shadow-md group">
+                    <motion.div 
+                      key={key} 
+                      whileHover={{ scale: 1.05, boxShadow: "0px 10px 20px rgba(0,0,0,0.1)", y: -2 }}
+                      transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                      className="bg-card border border-border rounded-lg p-3 flex items-center gap-3 relative transition-colors shadow-md group"
+                    >
                       <div className="bg-primary/10 rounded-full p-2 shrink-0"><BarChart4 className="h-4 w-4 text-primary" /></div>
                       <div className="flex-1 overflow-hidden">
                         <p className="text-fluid-xs font-bold uppercase text-muted-foreground tracking-wider">{key}</p>
@@ -333,7 +339,7 @@ export default function UserView({
                         )}
                       </div>
                       <button onClick={() => { if (confirm(`Remove ${key}?`)) { const nM = {...u.metrics}; delete nM[key]; onUpdateUserMetrics?.(u.name, nM); } }} className="absolute top-1 right-1 p-1 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive"><X className="h-3 w-3" /></button>
-                    </div>
+                    </motion.div>
                   ))}
                   <Dialog open={isAddKpiOpen} onOpenChange={setIsAddKpiOpen}>
                     <DialogTrigger asChild><button className="border-2 border-dashed border-muted-foreground/20 rounded-2xl p-4 flex flex-col items-center justify-center gap-1.5 transition-all hover:bg-primary/5 hover:border-primary/30 group min-h-[80px]"><Plus className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors" /><span className="text-fluid-xs font-black uppercase text-muted-foreground group-hover:text-primary">Add KPI</span></button></DialogTrigger>
@@ -385,7 +391,38 @@ export default function UserView({
                         <div key={i} className={`group px-8 py-6 flex items-center justify-between transition-all border-l-8 ${isActive ? 'bg-primary/5 border-l-primary' : 'border-l-transparent hover:bg-muted/30'}`} onClick={() => setActiveProjectId(proj)}>
                           <div className="flex items-center gap-4">
                             <button onClick={(e) => { e.stopPropagation(); onRemoveProject?.(u.name, proj); }} className="opacity-0 group-hover:opacity-100 p-2 hover:bg-destructive/10 text-destructive rounded-xl transition-all"><Trash2 className="h-5 w-5" /></button>
-                            <div><p className={`text-fluid-sm font-black ${isActive ? 'text-primary' : 'text-foreground'}`}>{proj}</p><span className="text-fluid-xs font-black uppercase text-muted-foreground">Direct Assignment</span></div>
+                            <div className="flex flex-col">
+                              {isActive ? (
+                                <div className="flex items-center gap-2">
+                                  <Select 
+                                    value={editingProjectName || proj} 
+                                    onValueChange={(val) => {
+                                      setEditingProjectName(val);
+                                      // If we want to immediately swap the project:
+                                      if (onRemoveProject && onUpdateHours && val !== proj) {
+                                        const hrs = u.projects[proj];
+                                        onRemoveProject(u.name, proj);
+                                        onUpdateHours(val, hrs);
+                                        setActiveProjectId(val);
+                                        setEditingProjectName("");
+                                      }
+                                    }}
+                                  >
+                                    <SelectTrigger className="h-8 border-none p-0 bg-transparent text-primary font-black shadow-none focus:ring-0">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {data.projectNames.map(pn => (
+                                        <SelectItem key={pn} value={pn}>{pn}</SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                              ) : (
+                                <p className="text-fluid-sm font-black text-foreground">{proj}</p>
+                              )}
+                              <span className="text-fluid-xs font-black uppercase text-muted-foreground">Direct Assignment</span>
+                            </div>
                           </div>
                           <div className="flex items-center gap-4">
                             <Input type="number" className="w-32 py-6 text-center text-fluid-sm font-black rounded-xl" value={isActive ? editingValue : u.projects[proj]} onChange={e => isActive ? setEditingValue(e.target.value) : handleUpdateHours(proj, e.target.value)} />
@@ -396,7 +433,23 @@ export default function UserView({
                     })}
                     {newProjects.map((np, idx) => (
                       <div key={np.id} className="px-8 py-6 flex items-center justify-between bg-primary/5 border-l-8 border-l-primary/40">
-                        <Input placeholder="Select Project..." value={np.name} onChange={e => { const n = [...newProjects]; n[idx].name = e.target.value; setNewProjects(n); }} className="max-w-md font-bold py-6 rounded-xl text-fluid-sm" />
+                        <Select 
+                          value={np.name} 
+                          onValueChange={(val) => {
+                            const n = [...newProjects];
+                            n[idx].name = val;
+                            setNewProjects(n);
+                          }}
+                        >
+                          <SelectTrigger className="max-w-md font-bold py-6 rounded-xl text-fluid-sm bg-white">
+                            <SelectValue placeholder="Select Project..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {data.projectNames.map(pn => (
+                              <SelectItem key={pn} value={pn}>{pn}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                         <div className="flex items-center gap-4">
                            <Input type="number" value={np.hours} onChange={e => { const n = [...newProjects]; n[idx].hours = Number(e.target.value); setNewProjects(n); }} className="w-32 py-6 text-center text-fluid-sm font-black rounded-xl" />
                            <Button className="h-12 w-12 rounded-xl" onClick={() => { onUpdateHours?.(np.name, np.hours); setNewProjects(prev => prev.filter(p => p.id !== np.id)); }}><Save /></Button>
@@ -474,7 +527,11 @@ function KpiItem({ label, value, icon, color, onEdit, isEditing, metricValue, se
   const bgClasses = parts.filter((p: string) => p.startsWith('bg-') || p.startsWith('border-')).join(' ');
 
   return (
-    <div className={`group ${bgClasses} ${textClasses} border rounded-2xl p-4 flex items-center gap-4 relative transition-all hover:scale-[1.02] shadow-sm`}>
+    <motion.div 
+      whileHover={{ scale: 1.05, boxShadow: "0px 10px 20px rgba(0,0,0,0.1)", y: -2 }}
+      transition={{ type: "spring", stiffness: 300, damping: 20 }}
+      className={`group ${bgClasses} ${textClasses} border rounded-2xl p-4 flex items-center gap-4 relative transition-colors shadow-sm`}
+    >
       <div className="bg-primary/10 p-3 rounded-xl shadow-lg shadow-black/5">{icon}</div>
       <div className="flex-1 overflow-hidden">
         <p className="text-fluid-xs font-black uppercase tracking-widest opacity-60 mb-0.5">{label}</p>
@@ -506,6 +563,6 @@ function KpiItem({ label, value, icon, color, onEdit, isEditing, metricValue, se
         )}
       </div>
       <Pencil className="h-3 w-3 absolute top-3 right-3 opacity-0 group-hover:opacity-40" />
-    </div>
+    </motion.div>
   );
 }

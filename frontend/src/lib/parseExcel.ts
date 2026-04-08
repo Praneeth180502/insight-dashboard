@@ -30,12 +30,34 @@ export interface ProjectMetrics {
   businessUser?: string;
 }
 
+export interface TaskItem {
+  id: number;
+  taskName: string;
+  projectName: string;
+  status: string;
+  assignedTo: string;
+  hoursAllocated: number;
+  startDate: string;
+  endDate: string;
+  priority: string;
+}
+
+export interface TaskStats {
+  total: number;
+  completed: number;
+  inProgress: number;
+  notStarted: number;
+  completionPercent: number;
+}
+
 export interface ProjectSummary {
   name: string;
   totalAllocation: number;
   userCount: number;
   users: { name: string; designation: string; hours: number }[];
   metrics?: ProjectMetrics;
+  tasks?: TaskItem[];
+  taskStats?: TaskStats;
 }
 
 export interface DashboardData {
