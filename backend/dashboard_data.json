@@ -1,0 +1,361 @@
+{
+  "users": [
+    {
+      "name": "Equity Dashboard",
+      "designation": "Team Member",
+      "availability": 8.0,
+      "allocation": 56.0,
+      "projects": {
+        "Burned Story Pts": 28.0,
+        "Hours Burned": 28.0
+      }
+    },
+    {
+      "name": "AEGIS Phase 2",
+      "designation": "Team Member",
+      "availability": 8.0,
+      "allocation": 36.0,
+      "projects": {
+        "Burned Story Pts": 18.0,
+        "Hours Burned": 18.0
+      }
+    },
+    {
+      "name": "Wkly Shareholding",
+      "designation": "Team Member",
+      "availability": 8.0,
+      "allocation": 40.0,
+      "projects": {
+        "Burned Story Pts": 20.0,
+        "Hours Burned": 20.0
+      }
+    },
+    {
+      "name": "Resource Asmt",
+      "designation": "Team Member",
+      "availability": 8.0,
+      "allocation": 104.0,
+      "projects": {
+        "Burned Story Pts": 52.0,
+        "Hours Burned": 52.0
+      }
+    },
+    {
+      "name": "Raw Material Pricing",
+      "designation": "Team Member",
+      "availability": 8.0,
+      "allocation": 0,
+      "projects": {}
+    },
+    {
+      "name": "App Connectivity",
+      "designation": "Team Member",
+      "availability": 8.0,
+      "allocation": 76.0,
+      "projects": {
+        "Burned Story Pts": 38.0,
+        "Hours Burned": 38.0
+      }
+    },
+    {
+      "name": "DPR Solar/Wind/PSS",
+      "designation": "Team Member",
+      "availability": 8.0,
+      "allocation": 40.0,
+      "projects": {
+        "Burned Story Pts": 20.0,
+        "Hours Burned": 20.0
+      }
+    },
+    {
+      "name": "Landed Tariff",
+      "designation": "Team Member",
+      "availability": 8.0,
+      "allocation": 60.0,
+      "projects": {
+        "Burned Story Pts": 30.0,
+        "Hours Burned": 30.0
+      }
+    }
+  ],
+  "projects": [
+    {
+      "name": "Burned Story Pts",
+      "totalAllocation": 206.0,
+      "userCount": 7,
+      "users": [
+        {
+          "name": "Equity Dashboard",
+          "designation": "Team Member",
+          "hours": 28.0
+        },
+        {
+          "name": "AEGIS Phase 2",
+          "designation": "Team Member",
+          "hours": 18.0
+        },
+        {
+          "name": "Wkly Shareholding",
+          "designation": "Team Member",
+          "hours": 20.0
+        },
+        {
+          "name": "Resource Asmt",
+          "designation": "Team Member",
+          "hours": 52.0
+        },
+        {
+          "name": "App Connectivity",
+          "designation": "Team Member",
+          "hours": 38.0
+        },
+        {
+          "name": "DPR Solar/Wind/PSS",
+          "designation": "Team Member",
+          "hours": 20.0
+        },
+        {
+          "name": "Landed Tariff",
+          "designation": "Team Member",
+          "hours": 30.0
+        }
+      ],
+      "metrics": {}
+    },
+    {
+      "name": "Hours Burned",
+      "totalAllocation": 206.0,
+      "userCount": 7,
+      "users": [
+        {
+          "name": "Equity Dashboard",
+          "designation": "Team Member",
+          "hours": 28.0
+        },
+        {
+          "name": "AEGIS Phase 2",
+          "designation": "Team Member",
+          "hours": 18.0
+        },
+        {
+          "name": "Wkly Shareholding",
+          "designation": "Team Member",
+          "hours": 20.0
+        },
+        {
+          "name": "Resource Asmt",
+          "designation": "Team Member",
+          "hours": 52.0
+        },
+        {
+          "name": "App Connectivity",
+          "designation": "Team Member",
+          "hours": 38.0
+        },
+        {
+          "name": "DPR Solar/Wind/PSS",
+          "designation": "Team Member",
+          "hours": 20.0
+        },
+        {
+          "name": "Landed Tariff",
+          "designation": "Team Member",
+          "hours": 30.0
+        }
+      ],
+      "metrics": {}
+    },
+    {
+      "name": "Equity Dashboard",
+      "totalAllocation": 0,
+      "userCount": 0,
+      "users": [],
+      "metrics": {
+        "sprint": "Sprint 4",
+        "status": "On Track",
+        "description": "",
+        "techStack": "",
+        "department": "",
+        "owner": "",
+        "businessUser": "",
+        "startDate": "",
+        "endDate": "15-May-2025",
+        "totalStoryPts": 40.0,
+        "burnedStoryPts": 28.0,
+        "estHours": 40.0,
+        "hoursBurned": 28.0,
+        "storyPtsPercent": 0.0,
+        "hoursPercent": 0.0,
+        "manualPercent": 0.0
+      }
+    },
+    {
+      "name": "AEGIS Phase 2",
+      "totalAllocation": 0,
+      "userCount": 0,
+      "users": [],
+      "metrics": {
+        "sprint": "Sprint 3",
+        "status": "At Risk",
+        "description": "",
+        "techStack": "",
+        "department": "",
+        "owner": "",
+        "businessUser": "",
+        "startDate": "",
+        "endDate": "30-Apr-2025",
+        "totalStoryPts": 60.0,
+        "burnedStoryPts": 18.0,
+        "estHours": 60.0,
+        "hoursBurned": 18.0,
+        "storyPtsPercent": 0.0,
+        "hoursPercent": 0.0,
+        "manualPercent": 0.0
+      }
+    },
+    {
+      "name": "Wkly Shareholding",
+      "totalAllocation": 0,
+      "userCount": 0,
+      "users": [],
+      "metrics": {
+        "sprint": "Sprint 4",
+        "status": "Completed",
+        "description": "",
+        "techStack": "",
+        "department": "",
+        "owner": "",
+        "businessUser": "",
+        "startDate": "",
+        "endDate": "10-May-2025",
+        "totalStoryPts": 20.0,
+        "burnedStoryPts": 20.0,
+        "estHours": 20.0,
+        "hoursBurned": 20.0,
+        "storyPtsPercent": 0.0,
+        "hoursPercent": 0.0,
+        "manualPercent": 0.0
+      }
+    },
+    {
+      "name": "Resource Asmt",
+      "totalAllocation": 0,
+      "userCount": 0,
+      "users": [],
+      "metrics": {
+        "sprint": "Sprint 5",
+        "status": "On Track",
+        "description": "",
+        "techStack": "",
+        "department": "",
+        "owner": "",
+        "businessUser": "",
+        "startDate": "",
+        "endDate": "01-Jun-2025",
+        "totalStoryPts": 80.0,
+        "burnedStoryPts": 52.0,
+        "estHours": 80.0,
+        "hoursBurned": 52.0,
+        "storyPtsPercent": 0.0,
+        "hoursPercent": 0.0,
+        "manualPercent": 0.0
+      }
+    },
+    {
+      "name": "Raw Material Pricing",
+      "totalAllocation": 0,
+      "userCount": 0,
+      "users": [],
+      "metrics": {
+        "sprint": "Sprint 2",
+        "status": "Delayed",
+        "description": "",
+        "techStack": "",
+        "department": "",
+        "owner": "",
+        "businessUser": "",
+        "startDate": "",
+        "endDate": "20-May-2025",
+        "totalStoryPts": 30.0,
+        "burnedStoryPts": 0.0,
+        "estHours": 30.0,
+        "hoursBurned": 0.0,
+        "storyPtsPercent": 0.0,
+        "hoursPercent": 0.0,
+        "manualPercent": 0.0
+      }
+    },
+    {
+      "name": "App Connectivity",
+      "totalAllocation": 0,
+      "userCount": 0,
+      "users": [],
+      "metrics": {
+        "sprint": "Sprint 4",
+        "status": "On Track",
+        "description": "",
+        "techStack": "",
+        "department": "",
+        "owner": "",
+        "businessUser": "",
+        "startDate": "",
+        "endDate": "28-May-2025",
+        "totalStoryPts": 50.0,
+        "burnedStoryPts": 38.0,
+        "estHours": 50.0,
+        "hoursBurned": 38.0,
+        "storyPtsPercent": 0.0,
+        "hoursPercent": 0.0,
+        "manualPercent": 0.0
+      }
+    },
+    {
+      "name": "DPR Solar/Wind/PSS",
+      "totalAllocation": 0,
+      "userCount": 0,
+      "users": [],
+      "metrics": {
+        "sprint": "Sprint 3",
+        "status": "At Risk",
+        "description": "",
+        "techStack": "",
+        "department": "",
+        "owner": "",
+        "businessUser": "",
+        "startDate": "",
+        "endDate": "05-May-2025",
+        "totalStoryPts": 35.0,
+        "burnedStoryPts": 20.0,
+        "estHours": 35.0,
+        "hoursBurned": 20.0,
+        "storyPtsPercent": 0.0,
+        "hoursPercent": 0.0,
+        "manualPercent": 0.0
+      }
+    },
+    {
+      "name": "Landed Tariff",
+      "totalAllocation": 0,
+      "userCount": 0,
+      "users": [],
+      "metrics": {
+        "sprint": "Sprint 5",
+        "status": "On Track",
+        "description": "",
+        "techStack": "",
+        "department": "",
+        "owner": "",
+        "businessUser": "",
+        "startDate": "",
+        "endDate": "15-Jun-2025",
+        "totalStoryPts": 45.0,
+        "burnedStoryPts": 30.0,
+        "estHours": 45.0,
+        "hoursBurned": 30.0,
+        "storyPtsPercent": 0.0,
+        "hoursPercent": 0.0,
+        "manualPercent": 0.0
+      }
+    }
+  ]
+}

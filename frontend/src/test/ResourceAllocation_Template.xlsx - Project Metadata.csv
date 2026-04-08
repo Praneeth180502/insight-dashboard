@@ -1,0 +1,17 @@
+PROJECT METADATA,,,,,,,,,,
+  Fill all yellow cells. Completion % fields auto-calculate from story points & hours. Manual % is team self-reported.,,,,,,,,,,
+Project Name,Sprint,End Date,Total Story Pts,Burned Story Pts,Story Pts % (auto),Est. Hours (total),Hours Burned,Hours % (auto),Manual % (self-report),Status
+Equity Dashboard,Sprint 4,15-May-2025,40,28,70.0%,40,28,70.0%,65%,On Track
+AEGIS Phase 2,Sprint 3,30-Apr-2025,60,18,30.0%,60,18,30.0%,30%,At Risk
+Wkly Shareholding,Sprint 4,10-May-2025,20,20,100.0%,20,20,100.0%,100%,Completed
+Resource Asmt,Sprint 5,01-Jun-2025,80,52,65.0%,80,52,65.0%,60%,On Track
+Raw Material Pricing,Sprint 2,20-May-2025,30,0,0.0%,30,0,0.0%,0%,Delayed
+App Connectivity,Sprint 4,28-May-2025,50,38,76.0%,50,38,76.0%,72%,On Track
+DPR Solar/Wind/PSS,Sprint 3,05-May-2025,35,20,57.1%,35,20,57.1%,55%,At Risk
+Landed Tariff,Sprint 5,15-Jun-2025,45,30,66.7%,45,30,66.7%,62%,On Track
+PORTFOLIO AVERAGE,,,,,58.1%,,,58.1%,55.5%,
+,,,,,,,,,,
+COLOUR LEGEND,,,,,,,,,,
+  Blue text = Input cell (editable),,,,,,,,,,
+  Black text = Auto-calculated formula,,,,,,,,,,
+  Yellow background = User must fill this in,,,,,,,,,,

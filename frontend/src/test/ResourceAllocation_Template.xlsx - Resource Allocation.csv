@@ -1,0 +1,29 @@
+RESOURCE ALLOCATION TRACKER,,,,,,,,,,,,
+,,,,,PROJECTS,,,,,,,
+#,Name,Designation,Availability (hrs),Allocation (hrs),Equity Dashboard,AEGIS Phase 2,Wkly Shareholding,Resource Asmt,Raw Material Pricing,App Connectivity,DPR Solar/Wind/PSS,Landed Tariff
+1,Abhishek Mane,AI Engineer,0,8,4,2,2,,,,,
+2,Bijoyendra Shekar,Business Analyst,4,4,,,,4,,,,
+3,Gulsan Nayak,UI UX Designer,8,0,,,,,,,,
+4,Hameedullah Shaik,Fullstack Developer,0,8,,,,,,,4,
+5,Imran Iliyas Pathan,AI Engineer,0,8,,,,8,,,,
+6,Laxmi Narayan Pattanayak,AI Engineer,0,8,,,,,,8,,
+7,Nikitha Manubothu,AI Engineer,4,4,,,,,,,,4
+8,Pallavi Namburi,AI Engineer,0,8,,,,8,,,,
+9,Praneeth Reddy Ankey,Fullstack Developer,8,0,,,,,,,,
+10,Praveen Gunja,Fullstack Developer,0,8,,,,,,8,,
+11,Priyanka Pandey,Business Analyst,6,2,,,,,,,2,
+12,Rahul Chenna,AI Engineer,0,8,,,,8,,,,
+13,Raju Sunki,AI Engineer,0,8,,,,,,,,8
+14,Rohit Kumar,AI Engineer,0,8,,,,,,8,,
+15,Sai Manohar Kella,AI Engineer,0,8,,,,,,,,8
+16,Satwik Narwa,Fullstack Developer,0,8,,,,8,,,,
+17,Sohel Kumar Sahoo,AI Engineer,6,2,,2,,,,,,
+18,Sree Charan Gaddameedi,AI Engineer,0,8,,,,,,8,,
+19,Sreeja Kappaganti,AI Engineer,8,0,,,,,,,,
+TOTAL,,,44,108,4,4,2,36,0,32,6,20
+,,,,,,,,,,,,
+COLOUR LEGEND,,,,,,,,,,,,
+  Availability = 0 (Fully Allocated),,,,,,,,,,,,
+  Availability = 1–4 (Partially Free),,,,,,,,,,,,
+  Availability = 5–8 (Low Allocation),,,,,,,,,,,,
+  Allocation = Full (8 hrs),,,,,,,,,,,,

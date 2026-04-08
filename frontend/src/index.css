@@ -45,19 +45,12 @@ All colors MUST be HSL.
     --table-header: 211 70% 30%;
 
     --sidebar-background: 0 0% 98%;
-
     --sidebar-foreground: 240 5.3% 26.1%;
-
     --sidebar-primary: 240 5.9% 10%;
-
     --sidebar-primary-foreground: 0 0% 98%;
-
     --sidebar-accent: 240 4.8% 95.9%;
-
     --sidebar-accent-foreground: 240 5.9% 10%;
-
     --sidebar-border: 220 13% 91%;
-
     --sidebar-ring: 217.2 91.2% 59.8%;
   }
 
@@ -89,6 +82,7 @@ All colors MUST be HSL.
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
     --ring: 212.7 26.8% 83.9%;
+
     --sidebar-background: 240 5.9% 10%;
     --sidebar-foreground: 240 4.8% 95.9%;
     --sidebar-primary: 224.3 76.3% 48%;
@@ -103,9 +97,39 @@ All colors MUST be HSL.
 @layer base {
   * {
     @apply border-border;
+    outline-color: hsl(var(--primary) / 0.5);
+  }
+
+  html {
+    /* FLUID TYPOGRAPHY BASE */
+    /* Scale base font size from 14px on small screens to 18px on large screens */
+    font-size: clamp(14px, 1.2vw + 10px, 18px);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
   }
 
   body {
     @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+    overflow-x: hidden;
   }
+
+  /* Table Scaling */
+  table {
+    @apply w-full border-collapse text-left;
+    font-variant-numeric: tabular-nums;
+  }
+
+  input, button, textarea, select {
+    @apply text-base md:text-sm; /* Prevent zoom on iOS while maintaining readability */
+  }
+}
+
+@layer utilities {
+  .text-fluid-xs { font-size: clamp(0.6rem, 0.5rem + 0.3vw, 0.75rem); }
+  .text-fluid-sm { font-size: clamp(0.75rem, 0.65rem + 0.4vw, 0.875rem); }
+  .text-fluid-base { font-size: clamp(0.875rem, 0.8rem + 0.5vw, 1rem); }
+  .text-fluid-lg { font-size: clamp(1rem, 0.9rem + 0.6vw, 1.125rem); }
+  .text-fluid-xl { font-size: clamp(1.25rem, 1rem + 1vw, 2rem); }
 }
