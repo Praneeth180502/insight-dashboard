@@ -25,15 +25,268 @@ import {
 import { useState } from "react";
 import type { DashboardData, ProjectMetrics } from "@/lib/parseExcel";
 
+function ProjectTasksSection({ tasks }: { tasks: NonNullable<DashboardData['projects'][0]['tasks']> }) {
+  const [filter, setFilter] = useState("All");
+  const [hoveredTask, setHoveredTask] = useState<typeof tasks[0] | null>(null);
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+
+  const filteredTasks = tasks.filter(t => filter === "All" || t.status === filter);
+
+  // Timeline logic
+  const validTasks = filteredTasks.filter(t => t.startDate && t.endDate);
+  const minTime = validTasks.length > 0 ? Math.min(...validTasks.map(t => new Date(t.startDate).getTime())) : 0;
+  const maxTime = validTasks.length > 0 ? Math.max(...validTasks.map(t => new Date(t.endDate).getTime())) : 0;
+  const timeSpan = maxTime - minTime;
+
+  return (
+    <div className="p-8 border-t border-border/40 bg-card/50">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+        <h3 className="text-xl font-black text-foreground flex items-center gap-2">
+          <Zap className="h-5 w-5 text-primary" />
+          Project Tasks & Timeline
+        </h3>
+        <div className="flex bg-muted/60 p-1 rounded-2xl overflow-x-auto shadow-inner border border-border/40">
+          {["All", "Not Started", "In Progress", "Completed"].map(status => (
+            <button
+              key={status}
+              onClick={() => setFilter(status)}
+              className={`px-5 py-2.5 rounded-xl font-bold text-xs whitespace-nowrap transition-all duration-300 ${filter === status
+                  ? 'bg-primary text-primary-foreground shadow-md scale-[1.02]'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-background/50'
+                }`}
+            >
+              {status}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Timeline View */}
+      <div className="bg-background border border-border rounded-2xl p-6 mb-6 shadow-sm overflow-x-auto">
+        <div className="flex items-center justify-between mb-4">
+          <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Gantt Timeline</h4>
+          <div className="flex items-center gap-3 text-[9px] font-black uppercase tracking-wider">
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-blue-500 inline-block" />Completed</span>
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-emerald-500 inline-block" />In Progress</span>
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-amber-500 inline-block" />Not Started</span>
+            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-primary inline-block" />Other</span>
+          </div>
+        </div>
+
+        {validTasks.length === 0 ? (
+          <div className="py-10 text-center text-xs text-muted-foreground font-black uppercase tracking-wider italic">No timeline data for current filter</div>
+        ) : (() => {
+          // Assign each task a swim lane (row) using a greedy algorithm
+          const PADDING_PX = 24;
+          const ROW_HEIGHT = 44; // px per lane
+          const BAR_HEIGHT = 32;
+
+          // Build lanes: each lane tracks the rightmost `left + width` (in %) so far
+          const lanes: number[] = []; // stores end-percent of last task in each lane
+          const taskLanes: number[] = validTasks.map(t => {
+            const tStart = new Date(t.startDate).getTime();
+            const tEnd = new Date(t.endDate).getTime();
+            const leftPct = timeSpan === 0 ? 0 : ((tStart - minTime) / timeSpan) * 100;
+            const widthPct = timeSpan === 0 ? 100 : Math.max(2, ((tEnd - tStart) / timeSpan) * 100);
+            const endPct = leftPct + widthPct;
+
+            // Find the first lane where this task fits (with a small gap buffer)
+            let laneIdx = lanes.findIndex(laneEnd => laneEnd + 1.5 <= leftPct);
+            if (laneIdx === -1) {
+              laneIdx = lanes.length;
+              lanes.push(endPct);
+            } else {
+              lanes[laneIdx] = endPct;
+            }
+            return laneIdx;
+          });
+
+          const totalRows = lanes.length;
+          const containerHeight = totalRows * ROW_HEIGHT + 24; // extra for date axis
+
+          // Generate date axis ticks (5 evenly spaced)
+          const TICK_COUNT = 5;
+          const ticks = Array.from({ length: TICK_COUNT }, (_, i) => {
+            const ts = minTime + (timeSpan / (TICK_COUNT - 1)) * i;
+            const d = new Date(ts);
+            return {
+              label: d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }),
+              pct: ((ts - minTime) / timeSpan) * 100,
+            };
+          });
+
+          return (
+            <div
+              className="relative w-full min-w-[600px]"
+              style={{ height: containerHeight }}
+            >
+              {/* Row stripe backgrounds */}
+              {Array.from({ length: totalRows }).map((_, i) => (
+                <div
+                  key={i}
+                  className={`absolute left-0 right-0 rounded-lg ${i % 2 === 0 ? 'bg-muted/20' : ''}`}
+                  style={{ top: i * ROW_HEIGHT, height: ROW_HEIGHT }}
+                />
+              ))}
+
+              {/* Vertical grid lines */}
+              {ticks.map((tick, i) => (
+                <div
+                  key={i}
+                  className="absolute top-0 bottom-6 border-l border-dashed border-border/40"
+                  style={{ left: `calc(${tick.pct}% + ${PADDING_PX}px)` }}
+                />
+              ))}
+
+              {/* Task bars */}
+              {validTasks.map((t, idx) => {
+                const tStart = new Date(t.startDate).getTime();
+                const tEnd = new Date(t.endDate).getTime();
+                const leftPct = timeSpan === 0 ? 0 : ((tStart - minTime) / timeSpan) * 100;
+                const widthPct = timeSpan === 0 ? 100 : Math.max(2, ((tEnd - tStart) / timeSpan) * 100);
+                const lane = taskLanes[idx];
+
+                let colorClass = "bg-primary text-primary-foreground";
+                if (t.status === "Completed") colorClass = "bg-blue-500 text-white";
+                else if (t.status === "In Progress") colorClass = "bg-emerald-500 text-white";
+                else if (t.status === "Not Started") colorClass = "bg-amber-500 text-white";
+
+                const topPx = lane * ROW_HEIGHT + (ROW_HEIGHT - BAR_HEIGHT) / 2;
+
+                return (
+                  <div
+                    key={t.id}
+                    className={`absolute rounded-lg ${colorClass} flex items-center cursor-pointer hover:z-50 shadow-sm hover:shadow-md transition-all hover:brightness-110`}
+                    style={{
+                      top: topPx,
+                      height: BAR_HEIGHT,
+                      left: `calc(${leftPct}% + ${PADDING_PX}px)`,
+                      width: `max(24px, calc(${widthPct}% - ${PADDING_PX * 2}px))`,
+                    }}
+                    onMouseEnter={(e) => {
+                      setHoveredTask(t);
+                      setMousePos({ x: e.clientX, y: e.clientY });
+                    }}
+                    onMouseMove={(e) => setMousePos({ x: e.clientX, y: e.clientY })}
+                    onMouseLeave={() => setHoveredTask(null)}
+                  >
+                    {widthPct > 12 && (
+                      <span className="text-[9px] font-black truncate px-2.5 leading-none">{t.taskName}</span>
+                    )}
+                  </div>
+                );
+              })}
+
+              {/* Date axis */}
+              <div
+                className="absolute left-0 right-0 flex"
+                style={{ top: totalRows * ROW_HEIGHT + 4 }}
+              >
+                {ticks.map((tick, i) => (
+                  <span
+                    key={i}
+                    className="absolute text-[9px] font-black text-muted-foreground -translate-x-1/2 whitespace-nowrap"
+                    style={{ left: `calc(${tick.pct}% + ${PADDING_PX}px)` }}
+                  >
+                    {tick.label}
+                  </span>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+      </div>
+
+      {/* Fixed-position tooltip — renders outside all overflow containers */}
+      {hoveredTask && (
+        <div
+          className="fixed z-[9999] bg-foreground text-background text-xs p-3.5 rounded-xl shadow-2xl w-[240px] pointer-events-none transition-opacity duration-150"
+          style={{
+            left: mousePos.x + 14,
+            top: mousePos.y - 10,
+            // Clamp to right edge of viewport
+            transform: mousePos.x + 254 > window.innerWidth ? 'translateX(calc(-100% - 28px))' : 'none',
+          }}
+        >
+          <div className="absolute top-3 -left-1.5 w-3 h-3 bg-foreground rotate-45"
+            style={{ display: mousePos.x + 254 > window.innerWidth ? 'none' : 'block' }}
+          />
+          <p className="font-black text-sm mb-2 pb-2 border-b border-background/20">{hoveredTask.taskName}</p>
+          <div className="space-y-1.5 font-medium text-[11px]">
+            <p className="flex justify-between items-center">
+              <span className="opacity-60">Status</span>
+              <span className="font-black px-1.5 py-0.5 bg-background/20 rounded text-[10px] uppercase tracking-wider">{hoveredTask.status}</span>
+            </p>
+            <p className="flex justify-between items-center">
+              <span className="opacity-60">Assignee</span>
+              <span className="font-bold">{hoveredTask.assignedTo || "Unassigned"}</span>
+            </p>
+            <p className="flex justify-between items-center">
+              <span className="opacity-60">Hours</span>
+              <span className="font-bold text-emerald-400">{hoveredTask.hoursAllocated}h</span>
+            </p>
+            <p className="flex justify-between items-center">
+              <span className="opacity-60">Duration</span>
+              <span className="font-bold text-[10px]">{hoveredTask.startDate} → {hoveredTask.endDate}</span>
+            </p>
+          </div>
+        </div>
+      )}
+
+
+      <div className="bg-background border border-border rounded-xl overflow-hidden shadow-sm max-h-[400px] overflow-y-auto">
+        <table className="w-full text-left text-sm whitespace-nowrap">
+          <thead className="bg-muted text-muted-foreground uppercase font-black tracking-[0.2em] text-[9px] sticky top-0 z-10 shadow-sm">
+            <tr>
+              <th className="px-6 py-4">Task Name</th>
+              <th className="px-6 py-4">Status</th>
+              <th className="px-6 py-4">Assignee</th>
+              <th className="px-6 py-4">Timeline</th>
+              <th className="px-6 py-4 text-right">Hrs Allocated</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/40 font-medium">
+            {filteredTasks.length === 0 ? (
+              <tr><td colSpan={5} className="px-6 py-10 text-center text-muted-foreground font-medium italic">No tasks match the active filter criteria.</td></tr>
+            ) : (
+              filteredTasks.map(t => (
+                <tr key={t.id} className="hover:bg-muted/40 transition-colors group">
+                  <td className="px-6 py-3.5 text-foreground font-bold flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary/50 group-hover:bg-primary transition-colors" />
+                    {t.taskName}
+                  </td>
+                  <td className="px-6 py-3.5">
+                    <span className={`px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider border ${t.status === 'Completed' ? 'bg-blue-500/10 text-blue-600 border-blue-500/20' :
+                        t.status === 'In Progress' ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' :
+                          'bg-amber-500/10 text-amber-600 border-amber-500/20'
+                      }`}>
+                      {t.status}
+                    </span>
+                  </td>
+                  <td className="px-6 py-3.5 text-muted-foreground">{t.assignedTo || "—"}</td>
+                  <td className="px-6 py-3.5 text-muted-foreground text-[11px] font-bold"><span className="opacity-70">{t.startDate}</span> <span className="mx-1 text-border">→</span> <span className="opacity-70">{t.endDate}</span></td>
+                  <td className="px-6 py-3.5 text-right font-black text-emerald-600/90 dark:text-emerald-400">
+                    {t.hoursAllocated ? `${t.hoursAllocated}h` : "0h"}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 interface Props {
   data: DashboardData;
   selectedProject?: string | null;
   onSelectProject?: (name: string | null) => void;
-  onAddProject?: (metadata: { 
-    name: string; 
-    description?: string; 
-    techStack?: string; 
-    startDate?: string; 
+  onAddProject?: (metadata: {
+    name: string;
+    description?: string;
+    techStack?: string;
+    startDate?: string;
     endDate?: string;
     department?: string;
     owner?: string;
@@ -80,7 +333,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
     owner: "",
     businessUser: ""
   });
-  
+
   const currentDate = new Date();
 
   const parseExcelDate = (val: any): Date | null => {
@@ -97,7 +350,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
     if (!formData.name) return;
 
     if (isEditMode && originalProjName && formData.name !== originalProjName) {
-        if (onRenameProject) onRenameProject(originalProjName, formData.name);
+      if (onRenameProject) onRenameProject(originalProjName, formData.name);
     }
 
     if (onAddProject) {
@@ -136,89 +389,89 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="proj-name">Project Name <span className="text-destructive">*</span></Label>
-              <Input 
-                id="proj-name" 
-                required 
-                placeholder="e.g. Asset Management System" 
+              <Input
+                id="proj-name"
+                required
+                placeholder="e.g. Asset Management System"
                 value={formData.name}
-                onChange={e => setFormData({...formData, name: e.target.value})}
+                onChange={e => setFormData({ ...formData, name: e.target.value })}
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor="proj-tech">Tech Stack</Label>
-              <Input 
-                id="proj-tech" 
+              <Input
+                id="proj-tech"
                 placeholder="e.g. React, Node.js, Python"
                 value={formData.techStack}
-                onChange={e => setFormData({...formData, techStack: e.target.value})}
+                onChange={e => setFormData({ ...formData, techStack: e.target.value })}
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor="proj-desc">Project Brief / Description</Label>
-              <Textarea 
-                id="proj-desc" 
+              <Textarea
+                id="proj-desc"
                 placeholder="Summarize the project goals and context..."
                 value={formData.description}
-                onChange={e => setFormData({...formData, description: e.target.value})}
+                onChange={e => setFormData({ ...formData, description: e.target.value })}
                 className="min-h-[80px]"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="proj-dept">Department</Label>
-                <Input 
-                  id="proj-dept" 
+                <Input
+                  id="proj-dept"
                   placeholder="e.g. Digital, IT"
                   value={formData.department}
-                  onChange={e => setFormData({...formData, department: e.target.value})}
+                  onChange={e => setFormData({ ...formData, department: e.target.value })}
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="proj-owner">PM / Owner <span className="text-destructive">*</span></Label>
-                <Input 
-                  id="proj-owner" 
+                <Input
+                  id="proj-owner"
                   required
                   placeholder="e.g. Michael Scott"
                   value={formData.owner}
-                  onChange={e => setFormData({...formData, owner: e.target.value})}
+                  onChange={e => setFormData({ ...formData, owner: e.target.value })}
                 />
               </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="proj-business">Business User <span className="text-destructive">*</span></Label>
-              <Input 
-                id="proj-business" 
+              <Input
+                id="proj-business"
                 required
                 placeholder="e.g. Strategic Team"
                 value={formData.businessUser}
-                onChange={e => setFormData({...formData, businessUser: e.target.value})}
+                onChange={e => setFormData({ ...formData, businessUser: e.target.value })}
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="proj-start">Start Date <span className="text-destructive">*</span></Label>
-                <Input 
-                  id="proj-start" 
+                <Input
+                  id="proj-start"
                   type="date"
                   required
                   value={formData.startDate}
-                  onChange={e => setFormData({...formData, startDate: e.target.value})}
+                  onChange={e => setFormData({ ...formData, startDate: e.target.value })}
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="proj-end">End Date <span className="text-destructive">*</span></Label>
-                <Input 
-                  id="proj-end" 
+                <Input
+                  id="proj-end"
                   type="date"
                   required
                   value={formData.endDate}
-                  onChange={e => setFormData({...formData, endDate: e.target.value})}
+                  onChange={e => setFormData({ ...formData, endDate: e.target.value })}
                 />
               </div>
             </div>
             <DialogFooter className="pt-4">
               <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground py-6 text-lg font-bold rounded-xl shadow-md">
-                 {isEditMode ? "Save Changes" : "Confirm & Create Project"}
+                {isEditMode ? "Save Changes" : "Confirm & Create Project"}
               </Button>
             </DialogFooter>
           </form>
@@ -229,15 +482,14 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
         {data.projects.map((p) => {
           const isSelected = selectedProject === p.name;
           const currentTotalAllocation = p.users.reduce((sum, u) => sum + u.hours, 0);
-          
+
           return (
-            <div 
-              key={p.name} 
-              className={`group flex items-center justify-between rounded-xl border p-2.5 cursor-pointer transition-all duration-300 hover:shadow-md ${
-                isSelected 
-                  ? 'bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20' 
+            <div
+              key={p.name}
+              className={`group flex items-center justify-between rounded-xl border p-2.5 cursor-pointer transition-all duration-300 hover:shadow-md ${isSelected
+                  ? 'bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20'
                   : 'bg-card text-foreground border-border hover:border-primary/40 hover:bg-muted/50'
-              }`}
+                }`}
               onClick={() => onSelectProject && onSelectProject(isSelected ? null : p.name)}
             >
               <div className="flex items-center gap-2.5 flex-1 min-w-0">
@@ -260,9 +512,8 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                     e.stopPropagation();
                     if (onDeleteProject) onDeleteProject(p.name);
                   }}
-                  className={`flex items-center justify-center p-1.5 rounded-full transition-opacity ${
-                    isSelected ? 'hover:bg-white/20 text-white' : 'text-muted-foreground hover:bg-destructive/10 hover:text-destructive opacity-0 group-hover:opacity-100'
-                  }`}
+                  className={`flex items-center justify-center p-1.5 rounded-full transition-opacity ${isSelected ? 'hover:bg-white/20 text-white' : 'text-muted-foreground hover:bg-destructive/10 hover:text-destructive opacity-0 group-hover:opacity-100'
+                    }`}
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -274,16 +525,16 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
 
       {!selectedProject || !project ? (
         <div className="flex flex-col items-center justify-center p-20 border-2 border-dashed rounded-[2.5rem] bg-muted/20 mt-8">
-           <div className="bg-primary/10 p-6 rounded-3xl mb-6 shadow-xl shadow-primary/5">
-             <Zap className="h-12 w-12 text-primary" />
-           </div>
-           <h3 className="text-2xl font-black mb-2 text-foreground tracking-tight">No Project Selected</h3>
-           <p className="text-muted-foreground text-sm max-w-sm text-center mb-8 font-medium leading-relaxed">
-             Select an active project from the grid above to view deep-dive analytics and resource distribution.
-           </p>
-           <Button onClick={() => setIsAddProjectOpen(true)} className="rounded-2xl px-10 py-7 text-lg font-black bg-primary hover:bg-primary/90 shadow-xl shadow-primary/20 transition-all hover:scale-[1.02]">
-             <Plus className="h-5 w-5 mr-3" /> Create First Project
-           </Button>
+          <div className="bg-primary/10 p-6 rounded-3xl mb-6 shadow-xl shadow-primary/5">
+            <Zap className="h-12 w-12 text-primary" />
+          </div>
+          <h3 className="text-2xl font-black mb-2 text-foreground tracking-tight">No Project Selected</h3>
+          <p className="text-muted-foreground text-sm max-w-sm text-center mb-8 font-medium leading-relaxed">
+            Select an active project from the grid above to view deep-dive analytics and resource distribution.
+          </p>
+          <Button onClick={() => setIsAddProjectOpen(true)} className="rounded-2xl px-10 py-7 text-lg font-black bg-primary hover:bg-primary/90 shadow-xl shadow-primary/20 transition-all hover:scale-[1.02]">
+            <Plus className="h-5 w-5 mr-3" /> Create First Project
+          </Button>
         </div>
       ) : (
         <div className="mt-8 animate-in fade-in slide-in-from-bottom-6 duration-500">
@@ -294,7 +545,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                   <div>
                     <h3 className="font-bold text-fluid-xl text-foreground mb-1 flex items-center gap-3">
                       {isRenamingProject ? (
-                        <input 
+                        <input
                           autoFocus
                           className="bg-transparent border-b-2 border-primary/40 outline-none w-full max-lg animate-in zoom-in-95 duration-200"
                           value={newProjectName}
@@ -308,7 +559,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                       ) : (
                         <>
                           {p.name}
-                          <button 
+                          <button
                             onClick={() => { setIsRenamingProject(true); setNewProjectName(p.name); }}
                             className="p-1.5 hover:bg-muted rounded-lg transition-colors opacity-40 hover:opacity-100"
                             title="Rename Project Global"
@@ -320,10 +571,10 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                     </h3>
                     <div className="flex items-center gap-4">
                       <p className="text-fluid-sm text-muted-foreground flex items-center gap-2">
-                         <Users className="h-4 w-4 text-primary" />
-                         {p.totalAllocation} hours from {p.userCount} team member{p.userCount !== 1 ? "s" : ""}
+                        <Users className="h-4 w-4 text-primary" />
+                        {p.totalAllocation} hours from {p.userCount} team member{p.userCount !== 1 ? "s" : ""}
                       </p>
-                      <button 
+                      <button
                         onClick={() => {
                           setFormData({
                             name: p.name,
@@ -341,7 +592,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                         }}
                         className="text-fluid-xs font-black uppercase tracking-widest bg-primary/10 text-primary hover:bg-primary/20 px-3 py-1 rounded-md transition-all flex items-center gap-1.5"
                       >
-                         <Pencil className="h-3 w-3" /> Edit Settings
+                        <Pencil className="h-3 w-3" /> Edit Settings
                       </button>
                     </div>
                   </div>
@@ -361,81 +612,81 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                       <p className="text-fluid-sm text-foreground leading-relaxed font-semibold relative z-10">
                         {p.metrics.description || "No project description provided."}
                       </p>
-                      
+
                       <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                         <div className="flex items-center gap-3 bg-card border border-border rounded-xl p-4 group/stat relative shadow-sm">
-                           <UserCheck className="h-5 w-5 text-primary" />
-                           <div className="flex flex-col">
-                             <span className="text-[9px] text-muted-foreground font-black uppercase tracking-tighter">Project Owner</span>
-                             {editingMetric === 'owner' ? (
-                                <input 
-                                  autoFocus
-                                  className="bg-transparent border-b border-primary/30 outline-none w-full font-black text-sm text-foreground"
-                                  value={metricValue}
-                                  onChange={e => setMetricValue(e.target.value)}
-                                  onBlur={() => { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ owner: metricValue }); setEditingMetric(null); }}
-                                  onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ owner: metricValue }); setEditingMetric(null); } }}
-                                />
-                              ) : (
-                                <span 
-                                  className="text-sm font-black text-foreground cursor-pointer hover:underline"
-                                  onClick={() => { setEditingMetric('owner'); setMetricValue(p.metrics!.owner || ""); }}
-                                >
-                                  {p.metrics.owner || "Unassigned"}
-                                </span>
-                              )}
-                           </div>
-                           <Pencil className="h-3 w-3 absolute top-2 right-2 opacity-0 group-hover/stat:opacity-40" />
+                          <UserCheck className="h-5 w-5 text-primary" />
+                          <div className="flex flex-col">
+                            <span className="text-[9px] text-muted-foreground font-black uppercase tracking-tighter">Project Owner</span>
+                            {editingMetric === 'owner' ? (
+                              <input
+                                autoFocus
+                                className="bg-transparent border-b border-primary/30 outline-none w-full font-black text-sm text-foreground"
+                                value={metricValue}
+                                onChange={e => setMetricValue(e.target.value)}
+                                onBlur={() => { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ owner: metricValue }); setEditingMetric(null); }}
+                                onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ owner: metricValue }); setEditingMetric(null); } }}
+                              />
+                            ) : (
+                              <span
+                                className="text-sm font-black text-foreground cursor-pointer hover:underline"
+                                onClick={() => { setEditingMetric('owner'); setMetricValue(p.metrics!.owner || ""); }}
+                              >
+                                {p.metrics.owner || "Unassigned"}
+                              </span>
+                            )}
+                          </div>
+                          <Pencil className="h-3 w-3 absolute top-2 right-2 opacity-0 group-hover/stat:opacity-40" />
                         </div>
                         <div className="flex items-center gap-3 bg-card border border-border rounded-xl p-4 group/stat relative shadow-sm">
-                           <Globe className="h-5 w-5 text-primary" />
-                           <div className="flex flex-col">
-                             <span className="text-[9px] text-muted-foreground font-black uppercase tracking-tighter">Technology Stack</span>
-                             {editingMetric === 'techStack' ? (
-                                <input 
-                                  autoFocus
-                                  className="bg-transparent border-b border-primary/30 outline-none w-full font-black text-sm text-foreground"
-                                  value={metricValue}
-                                  onChange={e => setMetricValue(e.target.value)}
-                                  onBlur={() => { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ techStack: metricValue }); setEditingMetric(null); }}
-                                  onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ techStack: metricValue }); setEditingMetric(null); } }}
-                                />
-                              ) : (
-                                <span 
-                                  className="text-sm font-black text-foreground cursor-pointer hover:underline"
-                                  onClick={() => { setEditingMetric('techStack'); setMetricValue(p.metrics!.techStack || ""); }}
-                                >
-                                  {p.metrics.techStack || "Not Specified"}
-                                </span>
-                              )}
-                           </div>
-                           <Pencil className="h-3 w-3 absolute top-2 right-2 opacity-0 group-hover/stat:opacity-40" />
+                          <Globe className="h-5 w-5 text-primary" />
+                          <div className="flex flex-col">
+                            <span className="text-[9px] text-muted-foreground font-black uppercase tracking-tighter">Technology Stack</span>
+                            {editingMetric === 'techStack' ? (
+                              <input
+                                autoFocus
+                                className="bg-transparent border-b border-primary/30 outline-none w-full font-black text-sm text-foreground"
+                                value={metricValue}
+                                onChange={e => setMetricValue(e.target.value)}
+                                onBlur={() => { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ techStack: metricValue }); setEditingMetric(null); }}
+                                onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ techStack: metricValue }); setEditingMetric(null); } }}
+                              />
+                            ) : (
+                              <span
+                                className="text-sm font-black text-foreground cursor-pointer hover:underline"
+                                onClick={() => { setEditingMetric('techStack'); setMetricValue(p.metrics!.techStack || ""); }}
+                              >
+                                {p.metrics.techStack || "Not Specified"}
+                              </span>
+                            )}
+                          </div>
+                          <Pencil className="h-3 w-3 absolute top-2 right-2 opacity-0 group-hover/stat:opacity-40" />
                         </div>
                         <div className="flex flex-col gap-2 bg-emerald-500/5 rounded-xl p-4 border border-emerald-500/10 shadow-sm transition-all group/progress relative">
                           <div className="flex justify-between text-[9px] text-muted-foreground font-black uppercase tracking-widest">
                             <span className="flex items-center gap-1.5"><Zap className="h-3 w-3 text-emerald-500" /> Completion</span>
                             {editingMetric === 'manualPercent' ? (
-                                <input 
-                                  autoFocus
-                                  type="number"
-                                  className="bg-transparent border-b border-emerald-500/30 outline-none w-10 text-right font-black text-emerald-700 text-[10px]"
-                                  value={metricValue}
-                                  onChange={e => setMetricValue(e.target.value)}
-                                  onBlur={() => { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ manualPercent: Number(metricValue) }); setEditingMetric(null); }}
-                                  onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ manualPercent: Number(metricValue) }); setEditingMetric(null); } }}
-                                />
-                              ) : (
-                                <span 
-                                  className="text-emerald-700 text-[10px] font-black cursor-pointer hover:underline"
-                                  onClick={() => { setEditingMetric('manualPercent'); setMetricValue(String(p.metrics!.manualPercent || 0)); }}
-                                >
-                                  {p.metrics?.manualPercent || 0}%
-                                </span>
-                              )}
+                              <input
+                                autoFocus
+                                type="number"
+                                className="bg-transparent border-b border-emerald-500/30 outline-none w-10 text-right font-black text-emerald-700 text-[10px]"
+                                value={metricValue}
+                                onChange={e => setMetricValue(e.target.value)}
+                                onBlur={() => { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ manualPercent: Number(metricValue) }); setEditingMetric(null); }}
+                                onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ manualPercent: Number(metricValue) }); setEditingMetric(null); } }}
+                              />
+                            ) : (
+                              <span
+                                className="text-emerald-700 text-[10px] font-black cursor-pointer hover:underline"
+                                onClick={() => { setEditingMetric('manualPercent'); setMetricValue(String(p.metrics!.manualPercent || 0)); }}
+                              >
+                                {p.metrics?.manualPercent || 0}%
+                              </span>
+                            )}
                           </div>
-                          <Progress 
-                            value={p.metrics?.manualPercent || 0} 
-                            className="h-1 bg-muted shadow-inner [&>div]:bg-emerald-500" 
+                          <Progress
+                            value={p.metrics?.manualPercent || 0}
+                            className="h-1 bg-muted shadow-inner [&>div]:bg-emerald-500"
                           />
                           <Pencil className="h-2 w-2 absolute top-1 right-1 opacity-0 group-hover/progress:opacity-40 text-emerald-500" />
                         </div>
@@ -448,7 +699,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                         let statusColors = "bg-[#2563EB] border-transparent text-white";
                         let iconColors = "bg-white/20 text-white";
                         let labelColors = "text-white/70";
-                        
+
                         if (statusLower.includes('track')) {
                           statusColors = "bg-emerald-600 border-transparent text-white";
                         } else if (statusLower.includes('complete') || statusLower.includes('done')) {
@@ -458,56 +709,56 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                         } else if (statusLower.includes('delay')) {
                           statusColors = "bg-amber-500 border-transparent text-white";
                         }
-                        
+
                         iconColors = "bg-white/20 text-white";
                         labelColors = "text-white/80";
-                        
+
                         return (
-                          <motion.div 
+                          <motion.div
                             whileHover={{ scale: 1.05, boxShadow: "0px 10px 20px rgba(0,0,0,0.2)", y: -2 }}
                             transition={{ type: "spring", stiffness: 300, damping: 20 }}
                             className={`group border rounded-lg p-4 flex items-center gap-3 relative transition-colors shadow-md h-full ${statusColors}`}
                           >
-                             <div className={`p-2.5 rounded-full ${iconColors} shrink-0`}>
-                               <CheckCircle2 className="h-5 w-5" />
-                             </div>
-                             <div className="flex-1 overflow-hidden">
-                               <p className={`text-[10px] font-bold uppercase tracking-wider ${labelColors}`}>Status</p>
-                               {editingMetric === 'status' ? (
-                                  <Select 
-                                    defaultValue={p.metrics.status} 
-                                    onValueChange={(val) => { 
-                                      if (onUpdateProjectMetrics) onUpdateProjectMetrics({ status: val }); 
-                                      setEditingMetric(null); 
-                                    }}
-                                    onOpenChange={(open) => { if (!open) setEditingMetric(null); }}
-                                  >
-                                    <SelectTrigger className="bg-transparent border-white/30 text-white font-bold h-8">
-                                      <SelectValue placeholder="Select Status" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      <SelectItem value="Completed">Completed</SelectItem>
-                                      <SelectItem value="On Track">On Track</SelectItem>
-                                      <SelectItem value="Delay">Delay</SelectItem>
-                                      <SelectItem value="Blocked">Blocked</SelectItem>
-                                    </SelectContent>
-                                  </Select>
-                               ) : (
-                                 <p 
-                                    className="text-sm font-bold truncate cursor-pointer hover:underline flex items-center gap-2"
-                                    onClick={() => { setEditingMetric('status'); setMetricValue(p.metrics!.status || ""); }}
-                                 >
-                                   {p.metrics.status || "N/A"}
-                                   <Pencil className="h-3 w-3 opacity-0 group-hover:opacity-100" />
-                                 </p>
-                               )}
-                             </div>
+                            <div className={`p-2.5 rounded-full ${iconColors} shrink-0`}>
+                              <CheckCircle2 className="h-5 w-5" />
+                            </div>
+                            <div className="flex-1 overflow-hidden">
+                              <p className={`text-[10px] font-bold uppercase tracking-wider ${labelColors}`}>Status</p>
+                              {editingMetric === 'status' ? (
+                                <Select
+                                  defaultValue={p.metrics.status}
+                                  onValueChange={(val) => {
+                                    if (onUpdateProjectMetrics) onUpdateProjectMetrics({ status: val });
+                                    setEditingMetric(null);
+                                  }}
+                                  onOpenChange={(open) => { if (!open) setEditingMetric(null); }}
+                                >
+                                  <SelectTrigger className="bg-transparent border-white/30 text-white font-bold h-8">
+                                    <SelectValue placeholder="Select Status" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="Completed">Completed</SelectItem>
+                                    <SelectItem value="On Track">On Track</SelectItem>
+                                    <SelectItem value="Delay">Delay</SelectItem>
+                                    <SelectItem value="Blocked">Blocked</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              ) : (
+                                <p
+                                  className="text-sm font-bold truncate cursor-pointer hover:underline flex items-center gap-2"
+                                  onClick={() => { setEditingMetric('status'); setMetricValue(p.metrics!.status || ""); }}
+                                >
+                                  {p.metrics.status || "N/A"}
+                                  <Pencil className="h-3 w-3 opacity-0 group-hover:opacity-100" />
+                                </p>
+                              )}
+                            </div>
                           </motion.div>
                         );
                       })()}
 
                       {p.metrics.sprint && (
-                        <motion.div 
+                        <motion.div
                           whileHover={{ scale: 1.05, boxShadow: "0px 10px 20px rgba(0,0,0,0.2)", y: -2 }}
                           transition={{ type: "spring", stiffness: 300, damping: 20 }}
                           className="group bg-indigo-600 border-transparent rounded-lg p-4 flex items-center gap-3 relative transition-colors shadow-md text-white h-full"
@@ -518,7 +769,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                           <div className="flex-1 overflow-hidden">
                             <p className="text-[10px] font-bold uppercase tracking-wider text-white/80">Sprint</p>
                             {editingMetric === 'sprint' ? (
-                              <input 
+                              <input
                                 autoFocus
                                 className="bg-transparent border-b border-white/30 outline-none w-full font-bold text-lg text-white"
                                 value={metricValue}
@@ -527,7 +778,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                                 onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ sprint: metricValue }); setEditingMetric(null); } }}
                               />
                             ) : (
-                              <p 
+                              <p
                                 className="text-lg font-bold text-white cursor-pointer hover:underline flex items-center gap-2 truncate"
                                 onClick={() => { setEditingMetric('sprint'); setMetricValue(p.metrics!.sprint || ""); }}
                               >
@@ -540,7 +791,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                       )}
 
                       {p.metrics.totalStoryPts !== undefined && (
-                        <motion.div 
+                        <motion.div
                           whileHover={{ scale: 1.05, boxShadow: "0px 10px 20px rgba(0,0,0,0.2)", y: -2 }}
                           transition={{ type: "spring", stiffness: 300, damping: 20 }}
                           className="bg-amber-600 border-transparent rounded-lg p-4 flex items-center gap-3 transition-colors shadow-md text-white group relative h-full"
@@ -552,7 +803,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                             <p className="text-[10px] font-bold uppercase tracking-wider text-white/80">Story Points</p>
                             <div className="flex items-baseline gap-1">
                               {editingMetric === 'burnedStoryPts' ? (
-                                <input 
+                                <input
                                   autoFocus
                                   type="number"
                                   className="bg-transparent border-b border-white/30 outline-none w-16 font-black text-xl text-white"
@@ -562,7 +813,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                                   onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ burnedStoryPts: Number(metricValue) }); setEditingMetric(null); } }}
                                 />
                               ) : (
-                                <p 
+                                <p
                                   className="text-xl font-black text-white cursor-pointer hover:underline flex items-center gap-1"
                                   onClick={() => { setEditingMetric('burnedStoryPts'); setMetricValue(String(p.metrics!.burnedStoryPts || 0)); }}
                                 >
@@ -572,7 +823,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                               )}
                               <p className="text-xs text-white/70 font-bold">/</p>
                               {editingMetric === 'totalStoryPts' ? (
-                                <input 
+                                <input
                                   autoFocus
                                   type="number"
                                   className="bg-transparent border-b border-white/30 outline-none w-16 font-bold text-xs text-white"
@@ -582,7 +833,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                                   onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ totalStoryPts: Number(metricValue) }); setEditingMetric(null); } }}
                                 />
                               ) : (
-                                <p 
+                                <p
                                   className="text-xs text-white/70 font-bold cursor-pointer hover:underline"
                                   onClick={() => { setEditingMetric('totalStoryPts'); setMetricValue(String(p.metrics!.totalStoryPts || 0)); }}
                                 >
@@ -596,7 +847,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                       )}
 
                       {p.metrics.estHours !== undefined && (
-                        <motion.div 
+                        <motion.div
                           whileHover={{ scale: 1.05, boxShadow: "0px 10px 20px rgba(0,0,0,0.2)", y: -2 }}
                           transition={{ type: "spring", stiffness: 300, damping: 20 }}
                           className="group bg-sky-700 border-transparent rounded-lg p-4 flex items-center gap-3 transition-colors shadow-md text-white relative h-full"
@@ -612,7 +863,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                               </p>
                               <p className="text-xs text-white/70 font-bold">/</p>
                               {editingMetric === 'estHours' ? (
-                                <input 
+                                <input
                                   autoFocus
                                   type="number"
                                   className="bg-transparent border-b border-white/30 outline-none w-20 text-xs font-bold text-white"
@@ -622,7 +873,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                                   onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ estHours: Number(metricValue) }); setEditingMetric(null); } }}
                                 />
                               ) : (
-                                <p 
+                                <p
                                   className="text-xs text-white/70 font-bold cursor-pointer hover:underline font-black"
                                   onClick={() => { setEditingMetric('estHours'); setMetricValue(String(p.metrics!.estHours || 0)); }}
                                 >
@@ -645,7 +896,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                           return date.toLocaleDateString("en-GB", { day: '2-digit', month: 'short', year: 'numeric' });
                         };
                         return (
-                          <motion.div 
+                          <motion.div
                             whileHover={{ scale: 1.05, boxShadow: "0px 10px 20px rgba(0,0,0,0.2)", y: -2 }}
                             transition={{ type: "spring", stiffness: 300, damping: 20 }}
                             className="group bg-teal-600 border-transparent rounded-lg p-4 flex items-center gap-3 transition-colors shadow-md text-white relative h-full"
@@ -658,16 +909,16 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                               <div className="flex items-center gap-2 mt-0.5">
                                 <div className="flex-1 overflow-hidden" title="Start Date">
                                   {editingMetric === 'startDate' ? (
-                                    <input 
-                                      autoFocus type="date" 
-                                      className="bg-transparent border-b border-white/30 outline-none w-full font-bold text-[11px] text-white" 
-                                      value={metricValue} 
-                                      onChange={e => setMetricValue(e.target.value)} 
-                                      onBlur={() => { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ startDate: metricValue }); setEditingMetric(null); }} 
-                                      onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ startDate: metricValue }); setEditingMetric(null); } }} 
+                                    <input
+                                      autoFocus type="date"
+                                      className="bg-transparent border-b border-white/30 outline-none w-full font-bold text-[11px] text-white"
+                                      value={metricValue}
+                                      onChange={e => setMetricValue(e.target.value)}
+                                      onBlur={() => { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ startDate: metricValue }); setEditingMetric(null); }}
+                                      onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ startDate: metricValue }); setEditingMetric(null); } }}
                                     />
                                   ) : (
-                                    <p 
+                                    <p
                                       className="text-[11px] font-bold text-white cursor-pointer hover:underline truncate"
                                       onClick={() => { setEditingMetric('startDate'); setMetricValue(typeof p.metrics!.startDate === 'string' ? p.metrics!.startDate : ""); }}
                                     >
@@ -678,16 +929,16 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                                 <span className="text-white/50 text-[10px] font-black shrink-0">-</span>
                                 <div className="flex-1 overflow-hidden" title="End Date">
                                   {editingMetric === 'endDate' ? (
-                                    <input 
-                                      autoFocus type="date" 
-                                      className="bg-transparent border-b border-white/30 outline-none w-full font-bold text-[11px] text-white" 
-                                      value={metricValue} 
-                                      onChange={e => setMetricValue(e.target.value)} 
-                                      onBlur={() => { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ endDate: metricValue }); setEditingMetric(null); }} 
-                                      onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ endDate: metricValue }); setEditingMetric(null); } }} 
+                                    <input
+                                      autoFocus type="date"
+                                      className="bg-transparent border-b border-white/30 outline-none w-full font-bold text-[11px] text-white"
+                                      value={metricValue}
+                                      onChange={e => setMetricValue(e.target.value)}
+                                      onBlur={() => { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ endDate: metricValue }); setEditingMetric(null); }}
+                                      onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ endDate: metricValue }); setEditingMetric(null); } }}
                                     />
                                   ) : (
-                                    <p 
+                                    <p
                                       className="text-[11px] font-bold text-white cursor-pointer hover:underline truncate"
                                       onClick={() => { setEditingMetric('endDate'); setMetricValue(typeof p.metrics!.endDate === 'string' ? p.metrics!.endDate : ""); }}
                                     >
@@ -706,46 +957,46 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                       {Object.entries(p.metrics).map(([key, value]) => {
                         const systemKeys = ['status', 'sprint', 'totalStoryPts', 'burnedStoryPts', 'estHours', 'hoursBurned', 'startDate', 'endDate', 'description', 'techStack', 'department', 'owner', 'businessUser', 'completion', 'manualPercent'];
                         if (systemKeys.includes(key) || typeof value === 'object') return null;
-                        
+
                         return (
-                          <motion.div 
-                            key={key} 
+                          <motion.div
+                            key={key}
                             whileHover={{ scale: 1.05, boxShadow: "0px 10px 20px rgba(0,0,0,0.1)", y: -2 }}
                             transition={{ type: "spring", stiffness: 300, damping: 20 }}
                             className="bg-card border border-border rounded-lg p-4 flex items-center gap-3 transition-colors shadow-md text-foreground group relative h-full"
                           >
-                             <div className="bg-primary/10 rounded-full p-2.5 shrink-0">
-                               <BarChart4 className="h-5 w-5 text-primary" />
-                             </div>
-                             <div className="flex-1 overflow-hidden">
-                               <p className="text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">{key}</p>
-                               {editingMetric === key ? (
-                                  <input 
-                                    autoFocus
-                                    className="bg-transparent border-b border-primary/30 outline-none w-full font-black text-fluid-lg text-foreground"
-                                    value={metricValue}
-                                    onChange={e => setMetricValue(e.target.value)}
-                                    onBlur={() => { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ [key]: metricValue }); setEditingMetric(null); }}
-                                    onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ [key]: metricValue }); setEditingMetric(null); } }}
-                                  />
-                               ) : (
-                                 <div className="flex items-center justify-between">
-                                   <p 
-                                     className="text-fluid-lg font-black text-foreground cursor-pointer hover:underline truncate"
-                                     onClick={() => { setEditingMetric(key); setMetricValue(String(value)); }}
-                                   >
-                                     {String(value)}
-                                     <Plus className="h-2 w-2 ml-1 opacity-40" />
-                                   </p>
-                                   <button 
-                                     onClick={() => { if (confirm(`Remove custom KPI ${key}?`)) { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ [key]: null }); } }}
-                                     className="p-1 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
-                                   >
-                                     <Trash2 className="h-3 w-3" />
-                                   </button>
-                                 </div>
-                               )}
-                             </div>
+                            <div className="bg-primary/10 rounded-full p-2.5 shrink-0">
+                              <BarChart4 className="h-5 w-5 text-primary" />
+                            </div>
+                            <div className="flex-1 overflow-hidden">
+                              <p className="text-fluid-xs font-bold uppercase tracking-wider text-muted-foreground">{key}</p>
+                              {editingMetric === key ? (
+                                <input
+                                  autoFocus
+                                  className="bg-transparent border-b border-primary/30 outline-none w-full font-black text-fluid-lg text-foreground"
+                                  value={metricValue}
+                                  onChange={e => setMetricValue(e.target.value)}
+                                  onBlur={() => { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ [key]: metricValue }); setEditingMetric(null); }}
+                                  onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ [key]: metricValue }); setEditingMetric(null); } }}
+                                />
+                              ) : (
+                                <div className="flex items-center justify-between">
+                                  <p
+                                    className="text-fluid-lg font-black text-foreground cursor-pointer hover:underline truncate"
+                                    onClick={() => { setEditingMetric(key); setMetricValue(String(value)); }}
+                                  >
+                                    {String(value)}
+                                    <Plus className="h-2 w-2 ml-1 opacity-40" />
+                                  </p>
+                                  <button
+                                    onClick={() => { if (confirm(`Remove custom KPI ${key}?`)) { if (onUpdateProjectMetrics) onUpdateProjectMetrics({ [key]: null }); } }}
+                                    className="p-1 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
                           </motion.div>
                         );
                       })}
@@ -754,8 +1005,8 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                       <Dialog open={isAddKpiOpen} onOpenChange={setIsAddKpiOpen}>
                         <DialogTrigger asChild>
                           <button className="border-2 border-dashed border-muted-foreground/20 rounded-lg p-4 flex flex-col items-center justify-center gap-2 transition-all hover:bg-muted/30 hover:border-primary/30 group min-h-[90px] h-full w-full">
-                             <Plus className="h-6 w-6 text-muted-foreground group-hover:text-primary transition-colors" />
-                             <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground group-hover:text-primary transition-colors">Add KPI</span>
+                            <Plus className="h-6 w-6 text-muted-foreground group-hover:text-primary transition-colors" />
+                            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground group-hover:text-primary transition-colors">Add KPI</span>
                           </button>
                         </DialogTrigger>
                         <DialogContent className="sm:max-w-md rounded-3xl p-8 border border-border shadow-xl">
@@ -766,9 +1017,9 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                           <div className="space-y-6 pt-6">
                             <div className="space-y-2">
                               <Label htmlFor="kpi-name" className="text-sm font-bold uppercase tracking-wider text-[10px]">Metric Name</Label>
-                              <Input 
-                                id="kpi-name" 
-                                placeholder="e.g. Bug Count, Velocity, Morale" 
+                              <Input
+                                id="kpi-name"
+                                placeholder="e.g. Bug Count, Velocity, Morale"
                                 className="py-6"
                                 value={newKpiName}
                                 onChange={e => setNewKpiName(e.target.value)}
@@ -776,15 +1027,15 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                             </div>
                             <div className="space-y-2">
                               <Label htmlFor="kpi-value" className="text-sm font-bold uppercase tracking-wider text-[10px]">Initial Value</Label>
-                              <Input 
-                                id="kpi-value" 
-                                placeholder="e.g. 15, High, On Track" 
+                              <Input
+                                id="kpi-value"
+                                placeholder="e.g. 15, High, On Track"
                                 className="py-6"
                                 value={newKpiValue}
                                 onChange={e => setNewKpiValue(e.target.value)}
                               />
                             </div>
-                            <Button 
+                            <Button
                               disabled={!newKpiName}
                               onClick={() => {
                                 if (onUpdateProjectMetrics) onUpdateProjectMetrics({ [newKpiName]: newKpiValue });
@@ -803,7 +1054,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                   </div>
                 )}
               </div>
-              
+
               <div className="p-6 space-y-8">
                 {/* Unified Project Oversight Area */}
                 <div className="bg-card border border-border/60 rounded-[2rem] p-8 shadow-xl">
@@ -813,9 +1064,9 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                       <span className="flex items-center gap-3"><Zap className="h-4 w-4 text-emerald-500" /> Overall Project Completion</span>
                       <span className="text-emerald-700 text-sm font-black tracking-tighter">{p.metrics?.manualPercent || 0}%</span>
                     </div>
-                    <Progress 
-                      value={p.metrics?.manualPercent || 0} 
-                      className="h-3 bg-muted shadow-inner [&>div]:bg-emerald-500" 
+                    <Progress
+                      value={p.metrics?.manualPercent || 0}
+                      className="h-3 bg-muted shadow-inner [&>div]:bg-emerald-500"
                     />
                   </div>
 
@@ -824,102 +1075,102 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                     <h4 className="text-[11px] font-black text-foreground uppercase tracking-[0.25em]">Team Member Allocation</h4>
                   </div>
                   <div className="divide-y divide-border/40 bg-primary/[0.02] rounded-2xl overflow-hidden border border-border/40">
-                  {p.users.map((u, i) => (
-                    <div key={i} className="py-4 hover:bg-accent/5 transition-colors px-2 rounded-lg group">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-3">
-                          <button 
-                            onClick={() => onDeleteUser && onDeleteUser(p.name, u.name)}
-                            className="text-muted-foreground hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all p-1 hover:bg-red-50 rounded"
-                            title="Remove from project"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                          <div className="flex flex-col">
-                            <p className="font-medium text-foreground text-fluid-sm">{u.name}</p>
-                            {editingMember === u.name + '_designation' ? (
-                               <input 
-                                 autoFocus
-                                 className="bg-transparent border-b border-primary/30 outline-none w-full font-bold text-fluid-xs text-muted-foreground"
-                                 value={editingHours}
-                                 onChange={e => setEditingHours(e.target.value)}
-                                 onBlur={() => {
-                                   if (onUpdateUserGlobal) onUpdateUserGlobal(u.name, { designation: editingHours });
-                                   setEditingMember(null);
-                                 }}
-                                 onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateUserGlobal) onUpdateUserGlobal(u.name, { designation: editingHours }); setEditingMember(null); } }}
-                               />
-                            ) : (
-                               <p 
-                                 className="text-fluid-xs text-muted-foreground cursor-pointer hover:underline"
-                                 onClick={() => { setEditingMember(u.name + '_designation'); setEditingHours(u.designation || ""); }}
-                               >
-                                 {u.designation}
-                               </p>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <div className="flex items-center gap-2">
-                            {editingMember === u.name ? (
-                              <div className="flex items-center gap-1.5">
-                                <input 
-                                  type="number"
-                                  step="0.5"
-                                  min="0"
+                    {p.users.map((u, i) => (
+                      <div key={i} className="py-4 hover:bg-accent/5 transition-colors px-2 rounded-lg group">
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center gap-3">
+                            <button
+                              onClick={() => onDeleteUser && onDeleteUser(p.name, u.name)}
+                              className="text-muted-foreground hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all p-1 hover:bg-red-50 rounded"
+                              title="Remove from project"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                            <div className="flex flex-col">
+                              <p className="font-medium text-foreground text-fluid-sm">{u.name}</p>
+                              {editingMember === u.name + '_designation' ? (
+                                <input
                                   autoFocus
-                                  className="w-16 px-2 py-1 border rounded text-right bg-background font-bold text-xs"
+                                  className="bg-transparent border-b border-primary/30 outline-none w-full font-bold text-fluid-xs text-muted-foreground"
                                   value={editingHours}
                                   onChange={e => setEditingHours(e.target.value)}
-                                  onKeyDown={e => {
-                                    if (e.key === 'Enter') {
-                                      if (onUpdateUserHours) onUpdateUserHours(u.name, parseFloat(editingHours) || 0);
-                                      setEditingMember(null);
-                                    }
-                                    if (e.key === 'Escape') setEditingMember(null);
-                                  }}
-                                />
-                                <button 
-                                  onClick={() => {
-                                    if (onUpdateUserHours) onUpdateUserHours(u.name, parseFloat(editingHours) || 0);
+                                  onBlur={() => {
+                                    if (onUpdateUserGlobal) onUpdateUserGlobal(u.name, { designation: editingHours });
                                     setEditingMember(null);
                                   }}
-                                  className="p-1 bg-primary text-primary-foreground rounded hover:bg-primary/90"
+                                  onKeyDown={e => { if (e.key === 'Enter') { if (onUpdateUserGlobal) onUpdateUserGlobal(u.name, { designation: editingHours }); setEditingMember(null); } }}
+                                />
+                              ) : (
+                                <p
+                                  className="text-fluid-xs text-muted-foreground cursor-pointer hover:underline"
+                                  onClick={() => { setEditingMember(u.name + '_designation'); setEditingHours(u.designation || ""); }}
                                 >
-                                  <Check className="h-3 w-3" />
-                                </button>
-                              </div>
-                            ) : (
-                              <span 
-                                onClick={() => {
-                                  setEditingMember(u.name);
-                                  setEditingHours(u.hours.toString());
-                                }}
-                                className="font-semibold text-primary text-fluid-xs bg-primary/10 px-2.5 py-1 rounded-full cursor-pointer hover:bg-primary/20 transition-colors"
-                              >
-                                {u.hours} hrs
-                              </span>
-                            )}
+                                  {u.designation}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-2">
+                              {editingMember === u.name ? (
+                                <div className="flex items-center gap-1.5">
+                                  <input
+                                    type="number"
+                                    step="0.5"
+                                    min="0"
+                                    autoFocus
+                                    className="w-16 px-2 py-1 border rounded text-right bg-background font-bold text-xs"
+                                    value={editingHours}
+                                    onChange={e => setEditingHours(e.target.value)}
+                                    onKeyDown={e => {
+                                      if (e.key === 'Enter') {
+                                        if (onUpdateUserHours) onUpdateUserHours(u.name, parseFloat(editingHours) || 0);
+                                        setEditingMember(null);
+                                      }
+                                      if (e.key === 'Escape') setEditingMember(null);
+                                    }}
+                                  />
+                                  <button
+                                    onClick={() => {
+                                      if (onUpdateUserHours) onUpdateUserHours(u.name, parseFloat(editingHours) || 0);
+                                      setEditingMember(null);
+                                    }}
+                                    className="p-1 bg-primary text-primary-foreground rounded hover:bg-primary/90"
+                                  >
+                                    <Check className="h-3 w-3" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <span
+                                  onClick={() => {
+                                    setEditingMember(u.name);
+                                    setEditingHours(u.hours.toString());
+                                  }}
+                                  className="font-semibold text-primary text-fluid-xs bg-primary/10 px-2.5 py-1 rounded-full cursor-pointer hover:bg-primary/20 transition-colors"
+                                >
+                                  {u.hours} hrs
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
+                        <Progress
+                          value={(u.hours / Math.max(1, p.totalAllocation)) * 100}
+                          className="h-1 bg-muted ml-7"
+                        />
                       </div>
-                      <Progress 
-                        value={(u.hours / Math.max(1, p.totalAllocation)) * 100} 
-                        className="h-1 bg-muted ml-7"
-                      />
-                    </div>
-                  ))}
-                  {p.users.length === 0 && (
-                    <p className="py-4 text-sm text-muted-foreground italic text-center">No allocations assigned to this project.</p>
-                  )}
+                    ))}
+                    {p.users.length === 0 && (
+                      <p className="py-4 text-sm text-muted-foreground italic text-center">No allocations assigned to this project.</p>
+                    )}
                   </div>
-                  
+
                   {/* Add Member Section */}
                   <div className="mt-4 pt-4 border-t border-dashed border-border/50">
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-3">Add Member to Project</p>
                     <div className="flex flex-wrap items-center gap-3">
                       <div className="flex-1 min-w-[200px]">
-                        <input 
+                        <input
                           list={`user-suggestions-${p.name}`}
                           className="w-full px-3 py-2 border rounded-lg text-sm bg-background/50 focus:ring-2 focus:ring-primary outline-none transition-all"
                           placeholder="Search or enter new member name..."
@@ -927,13 +1178,13 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                           onChange={e => setNewMemberName(e.target.value)}
                         />
                         <datalist id={`user-suggestions-${p.name}`}>
-                           {data.users.filter(u => !p.users.some(pu => pu.name === u.name)).map(u => (
-                             <option key={u.name} value={u.name}>{u.name} ({u.designation})</option>
-                           ))}
+                          {data.users.filter(u => !p.users.some(pu => pu.name === u.name)).map(u => (
+                            <option key={u.name} value={u.name}>{u.name} ({u.designation})</option>
+                          ))}
                         </datalist>
                       </div>
                       <div className="flex items-center gap-2">
-                        <input 
+                        <input
                           type="number"
                           step="0.5"
                           min="0"
@@ -943,7 +1194,7 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                         />
                         <span className="text-xs font-bold text-muted-foreground">hrs</span>
                       </div>
-                      <button 
+                      <button
                         onClick={() => {
                           if (!newMemberName) return;
                           if (onUpdateUserHours) onUpdateUserHours(newMemberName, parseFloat(newMemberHours) || 0);
@@ -952,14 +1203,14 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                         }}
                         className="bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 hover:bg-primary/90 transition-all shadow-md active:scale-95"
                       >
-                         <Plus className="h-4 w-4" /> Assign
+                        <Plus className="h-4 w-4" /> Assign
                       </button>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* BOTTOM Section: Data Insights & Visualization */}
+              {/* BOTTOM Section: Data Insights & Visualization
               <div className="mt-8 pt-8 border-t border-border">
                 <div className="bg-muted/30 rounded-2xl p-8 border border-border/50 shadow-sm transition-all hover:bg-muted/40">
                   <div className="flex flex-col md:flex-row items-center justify-between gap-8">
@@ -1054,7 +1305,12 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                     </div>
                   </div>
                 </div>
-              </div>
+              </div> */}
+
+              {/* NEW TASKS SECTION */}
+              {p.tasks && p.tasks.length > 0 && (
+                <ProjectTasksSection tasks={p.tasks} />
+              )}
             </div>
           ))}
         </div>

@@ -42,7 +42,7 @@ export default function Index() {
     setSelectedProject(null);
   };
 
-  const API_BASE = "http://localhost:8000";
+  const API_BASE = "";
 
   const handleSyncFromBackend = useCallback(async () => {
     setLoading(true);
@@ -180,7 +180,10 @@ export default function Index() {
             users: updatedUsers, 
             totalAllocation: newTotalAllocation,
             userCount: updatedUsers.length,
-            metrics: p.metrics ? { ...p.metrics, hoursBurned: newTotalAllocation } : undefined
+            metrics: p.metrics ? { 
+              ...p.metrics, 
+              hoursBurned: (p.tasks && p.tasks.length > 0) ? p.metrics.hoursBurned : newTotalAllocation 
+            } : undefined
           };
         }
         return p;

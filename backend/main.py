@@ -4,8 +4,12 @@ main.py — FastAPI backend that reads from SQLite and serves dashboard data.
 import sqlite3
 import os
 import re
+from typing import Optional
+from pydantic import BaseModel
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "dashboard.db")
 
@@ -273,16 +277,22 @@ def get_dashboard_data():
         # Task-based completion %
         task_completion = round((completed_tasks / total_tasks) * 100) if total_tasks > 0 else 0
 
-        # Hours burned = sum of team member allocations (dynamic)
-        dynamic_hours_burned = proj["totalAllocation"]
+        # Dynamic hours: sum of hours from tasks
+        total_task_hours = sum(t.get("hoursAllocated", 0) or 0 for t in tasks)
+        dynamic_hours_burned = sum(t.get("hoursAllocated", 0) or 0 for t in tasks if t.get("status") == "Completed")
 
         # Update metrics
         if proj["metrics"]:
             proj["metrics"]["manualPercent"] = task_completion
             proj["metrics"]["completion"] = task_completion
-            # Dynamic hours: hoursBurned comes from actual allocation
-            if dynamic_hours_burned > 0:
+            
+            # Use task-based hours if tasks exist, else fallback to allocation
+            if total_task_hours > 0:
+                proj["metrics"]["estHours"] = total_task_hours
                 proj["metrics"]["hoursBurned"] = dynamic_hours_burned
+            elif proj["totalAllocation"] > 0:
+                proj["metrics"]["hoursBurned"] = proj["totalAllocation"]
+
             est = proj["metrics"].get("estHours", 0) or 0
             burned = proj["metrics"].get("hoursBurned", 0) or 0
             proj["metrics"]["hoursPercent"] = round((burned / est) * 100, 1) if est > 0 else 0
@@ -346,6 +356,50 @@ def get_tasks(project: str = None):
     return {"tasks": rows}
 
 
+class TaskCreate(BaseModel):
+    taskName: str
+    projectName: Optional[str] = ""
+    assignedTo: Optional[str] = ""
+    hoursAllocated: Optional[float] = 0
+    status: Optional[str] = "Not Started"
+    startDate: Optional[str] = ""
+    endDate: Optional[str] = ""
+    priority: Optional[str] = "Medium"
+
+@app.post("/api/tasks")
+def create_task(task: TaskCreate):
+    conn = get_db()
+    cursor = conn.cursor()
+    try:
+        cursor.execute('''
+            INSERT INTO tasks (
+                project_name, task_name, status, assigned_to, hours_allocated, start_date, end_date, priority
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ''', (
+            task.projectName, task.taskName, task.status, task.assignedTo,
+            task.hoursAllocated, task.startDate, task.endDate, task.priority
+        ))
+        conn.commit()
+        return {"id": cursor.lastrowid, "message": "Task created successfully"}
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        conn.close()
+
+@app.delete("/api/tasks/{task_id}")
+def delete_task(task_id: int):
+    conn = get_db()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+        conn.commit()
+        return {"message": "Task deleted"}
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        conn.close()
+
+
 @app.get("/api/resources")
 def get_resources():
     """Return raw resource allocation table data."""
@@ -380,6 +434,19 @@ def get_projects():
     finally:
         conn.close()
     return {"rows": rows, "columns": col_map}
+
+
+frontend_dist = os.path.join(os.path.dirname(__file__), "..", "frontend", "dist")
+
+if os.path.exists(os.path.join(frontend_dist, "assets")):
+    app.mount("/assets", StaticFiles(directory=os.path.join(frontend_dist, "assets")), name="assets")
+
+@app.get("/{full_path:path}")
+async def serve_frontend(full_path: str):
+    index_file = os.path.join(frontend_dist, "index.html")
+    if os.path.exists(index_file):
+        return FileResponse(index_file)
+    return {"error": "Frontend build not found. Run npm run build in frontend directory."}
 
 
 if __name__ == "__main__":

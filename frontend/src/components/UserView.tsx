@@ -45,13 +45,13 @@ interface Props {
   setIsAddUserOpen: (open: boolean) => void;
 }
 
-export default function UserView({ 
-  data, 
-  selectedUser, 
-  onSelectUser, 
-  onUpdateHours, 
-  onAddUser, 
-  onDeleteUserGlobal, 
+export default function UserView({
+  data,
+  selectedUser,
+  onSelectUser,
+  onUpdateHours,
+  onAddUser,
+  onDeleteUserGlobal,
   onRemoveProject,
   onUpdateProjectGlobal,
   onRenameUser,
@@ -89,8 +89,9 @@ export default function UserView({
   const [editingMetric, setEditingMetric] = useState<string | null>(null);
   const [metricValue, setMetricValue] = useState<string>("");
   const [editingProjectName, setEditingProjectName] = useState<string>("");
+  const [onlineStatuses, setOnlineStatuses] = useState<Record<string, boolean>>({});
   const { toast } = useToast();
-  
+
   const handleRenameSubmit = () => {
     if (newNameValue && newNameValue !== selectedUser && onRenameUser) {
       onRenameUser(selectedUser!, newNameValue);
@@ -138,7 +139,7 @@ export default function UserView({
     if (activeProjectId && data.users) {
       const user = data.users.find(u => u.name === selectedUser);
       if (user) {
-        const val = typeof activeProjectId === 'string' 
+        const val = typeof activeProjectId === 'string'
           ? (user.projects[activeProjectId] || 0)
           : (newProjects.find(p => p.id === activeProjectId)?.hours || 0);
         setEditingValue(val.toString());
@@ -153,7 +154,7 @@ export default function UserView({
     e.preventDefault();
     if (!userFormData.name) return;
     if (isEditMode && originalNameTarget && userFormData.name !== originalNameTarget) {
-        if (onRenameUser) onRenameUser(originalNameTarget, userFormData.name);
+      if (onRenameUser) onRenameUser(originalNameTarget, userFormData.name);
     }
     if (onAddUser) {
       onAddUser(userFormData);
@@ -221,9 +222,9 @@ export default function UserView({
             </div>
             <div className="space-y-2">
               <Label htmlFor="usr-role">Role <span className="text-destructive">*</span></Label>
-              <Select 
-                value={userFormData.designation} 
-                onValueChange={(val) => setUserFormData({...userFormData, designation: val})}
+              <Select
+                value={userFormData.designation}
+                onValueChange={(val) => setUserFormData({ ...userFormData, designation: val })}
               >
                 <SelectTrigger className="w-full text-left font-medium">
                   <SelectValue placeholder="Select Designation" />
@@ -239,11 +240,11 @@ export default function UserView({
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="usr-tech">Tech Stack</Label>
-                <Input id="usr-tech" required placeholder="e.g. React" value={userFormData.tech} onChange={e => setUserFormData({...userFormData, tech: e.target.value})} />
+                <Input id="usr-tech" required placeholder="e.g. React" value={userFormData.tech} onChange={e => setUserFormData({ ...userFormData, tech: e.target.value })} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="usr-loc">Location</Label>
-                <Input id="usr-loc" required placeholder="e.g. Remote" value={userFormData.location} onChange={e => setUserFormData({...userFormData, location: e.target.value})} />
+                <Input id="usr-loc" required placeholder="e.g. Remote" value={userFormData.location} onChange={e => setUserFormData({ ...userFormData, location: e.target.value })} />
               </div>
             </div>
             <DialogFooter>
@@ -258,8 +259,8 @@ export default function UserView({
           const isSelected = selectedUser === u.name;
           const totalHrs = (data.rawRows || []).filter(row => row.name === u.name).reduce((sum, row) => sum + (Number(row.hours) || 0), 0);
           return (
-            <div 
-              key={u.name} 
+            <div
+              key={u.name}
               className={`group flex items-center justify-between rounded-xl border p-2.5 cursor-pointer transition-all duration-300 hover:shadow-md ${isSelected ? 'bg-primary text-primary-foreground border-primary shadow-lg' : 'bg-card text-foreground border-border hover:border-primary/40 hover:bg-muted/50'}`}
               onClick={() => onSelectUser && onSelectUser(isSelected ? null : u.name)}
             >
@@ -302,15 +303,15 @@ export default function UserView({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                  <KpiItem 
-                    label="Designation" 
-                    value={u.designation} 
-                    icon={<Briefcase className="h-4 w-4" />} 
-                    color="indigo" 
-                    onEdit={() => { setEditingMetric('designation'); setMetricValue(u.designation || ""); }} 
-                    isEditing={editingMetric === 'designation'} 
-                    metricValue={metricValue} 
-                    setMetricValue={setMetricValue} 
+                  <KpiItem
+                    label="Designation"
+                    value={u.designation}
+                    icon={<Briefcase className="h-4 w-4" />}
+                    color="indigo"
+                    onEdit={() => { setEditingMetric('designation'); setMetricValue(u.designation || ""); }}
+                    isEditing={editingMetric === 'designation'}
+                    metricValue={metricValue}
+                    setMetricValue={setMetricValue}
                     onSave={() => { if (onAddUser) onAddUser({ ...u, designation: metricValue }); setEditingMetric(null); }}
                     isSelect={true}
                     options={[
@@ -323,8 +324,8 @@ export default function UserView({
                   <KpiItem label="Technology" value={u.tech} icon={<Monitor className="h-4 w-4" />} color="sky" onEdit={() => { setEditingMetric('tech'); setMetricValue(u.tech || ""); }} isEditing={editingMetric === 'tech'} metricValue={metricValue} setMetricValue={setMetricValue} onSave={() => { if (onAddUser) onAddUser({ ...u, tech: metricValue }); setEditingMetric(null); }} />
                   <KpiItem label="Location" value={u.location} icon={<MapPin className="h-4 w-4" />} color="slate" onEdit={() => { setEditingMetric('location'); setMetricValue(u.location || ""); }} isEditing={editingMetric === 'location'} metricValue={metricValue} setMetricValue={setMetricValue} onSave={() => { if (onAddUser) onAddUser({ ...u, location: metricValue }); setEditingMetric(null); }} />
                   {u.metrics && Object.entries(u.metrics).map(([key, value]) => (
-                    <motion.div 
-                      key={key} 
+                    <motion.div
+                      key={key}
                       whileHover={{ scale: 1.05, boxShadow: "0px 10px 20px rgba(0,0,0,0.1)", y: -2 }}
                       transition={{ type: "spring", stiffness: 300, damping: 20 }}
                       className="bg-card border border-border rounded-lg p-3 flex items-center gap-3 relative transition-colors shadow-md group"
@@ -338,7 +339,7 @@ export default function UserView({
                           <p className="text-fluid-sm font-black text-foreground cursor-pointer hover:underline truncate" onClick={() => { setEditingMetric(key); setMetricValue(String(value)); }}>{String(value)}</p>
                         )}
                       </div>
-                      <button onClick={() => { if (confirm(`Remove ${key}?`)) { const nM = {...u.metrics}; delete nM[key]; onUpdateUserMetrics?.(u.name, nM); } }} className="absolute top-1 right-1 p-1 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive"><X className="h-3 w-3" /></button>
+                      <button onClick={() => { if (confirm(`Remove ${key}?`)) { const nM = { ...u.metrics }; delete nM[key]; onUpdateUserMetrics?.(u.name, nM); } }} className="absolute top-1 right-1 p-1 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive"><X className="h-3 w-3" /></button>
                     </motion.div>
                   ))}
                   <Dialog open={isAddKpiOpen} onOpenChange={setIsAddKpiOpen}>
@@ -383,7 +384,7 @@ export default function UserView({
                       <div className="flex flex-col gap-1.5"><span className="text-fluid-xs font-black uppercase text-muted-foreground">Work Hours</span><div className="flex items-center gap-2 font-black text-muted-foreground"><Input type="time" value={fromTime} onChange={e => { setFromTime(e.target.value); onUpdateFromTimeline(e.target.value, toTime); }} className="rounded-xl text-fluid-sm" /><span>→</span><Input type="time" value={toTime} onChange={e => { setFromTimeToTime(e.target.value); onUpdateFromTimeline(fromTime, e.target.value); }} className="rounded-xl text-fluid-sm" /></div></div>
                     </div>
                   </div>
-                  
+
                   <div className="divide-y divide-border">
                     {allProjectNames.map((proj, i) => {
                       const isActive = activeProjectId === proj;
@@ -394,8 +395,8 @@ export default function UserView({
                             <div className="flex flex-col">
                               {isActive ? (
                                 <div className="flex items-center gap-2">
-                                  <Select 
-                                    value={editingProjectName || proj} 
+                                  <Select
+                                    value={editingProjectName || proj}
                                     onValueChange={(val) => {
                                       setEditingProjectName(val);
                                       // If we want to immediately swap the project:
@@ -433,8 +434,8 @@ export default function UserView({
                     })}
                     {newProjects.map((np, idx) => (
                       <div key={np.id} className="px-8 py-6 flex items-center justify-between bg-primary/5 border-l-8 border-l-primary/40">
-                        <Select 
-                          value={np.name} 
+                        <Select
+                          value={np.name}
                           onValueChange={(val) => {
                             const n = [...newProjects];
                             n[idx].name = val;
@@ -451,8 +452,8 @@ export default function UserView({
                           </SelectContent>
                         </Select>
                         <div className="flex items-center gap-4">
-                           <Input type="number" value={np.hours} onChange={e => { const n = [...newProjects]; n[idx].hours = Number(e.target.value); setNewProjects(n); }} className="w-32 py-6 text-center text-fluid-sm font-black rounded-xl" />
-                           <Button className="h-12 w-12 rounded-xl" onClick={() => { onUpdateHours?.(np.name, np.hours); setNewProjects(prev => prev.filter(p => p.id !== np.id)); }}><Save /></Button>
+                          <Input type="number" value={np.hours} onChange={e => { const n = [...newProjects]; n[idx].hours = Number(e.target.value); setNewProjects(n); }} className="w-32 py-6 text-center text-fluid-sm font-black rounded-xl" />
+                          <Button className="h-12 w-12 rounded-xl" onClick={() => { onUpdateHours?.(np.name, np.hours); setNewProjects(prev => prev.filter(p => p.id !== np.id)); }}><Save /></Button>
                         </div>
                       </div>
                     ))}
@@ -468,32 +469,43 @@ export default function UserView({
                       <div className="flex-1">
                         <div className="flex items-center gap-3 mb-6"><div className="p-3 bg-primary/10 rounded-2xl"><PieIcon className="h-8 w-8 text-primary" /></div><h4 className="text-fluid-lg font-black uppercase tracking-tight">Workload Analytics</h4></div>
                         <div className="grid grid-cols-2 gap-6">
-                           <div className="bg-background rounded-2xl p-6 border shadow-sm">
-                             <p className="text-fluid-xs font-black text-muted-foreground uppercase mb-1">Total Hrs</p>
-                             <span className="text-fluid-xl font-black text-primary">{currentTotalAllocation.toFixed(1)}</span>
-                           </div>
-                           <div className="bg-background rounded-2xl p-6 border shadow-sm">
-                             <p className="text-fluid-xs font-black text-muted-foreground uppercase mb-1">Status</p>
-                             <span className="text-fluid-sm font-black text-emerald-600 dark:text-emerald-400">Optimal</span>
-                           </div>
+                          <div className="bg-background rounded-2xl p-6 border shadow-sm">
+                            <p className="text-fluid-xs font-black text-muted-foreground uppercase mb-1">Total Hrs</p>
+                            <span className="text-fluid-xl font-black text-primary">{currentTotalAllocation.toFixed(1)}</span>
+                          </div>
+                          <div className="bg-background rounded-2xl p-5 border shadow-sm flex flex-col justify-center">
+                            <p className="text-fluid-xs font-black text-muted-foreground uppercase mb-3">Status</p>
+                            <div className="flex items-center gap-3">
+                              <button
+                                onClick={() => setOnlineStatuses(prev => ({ ...prev, [u.name]: !(prev[u.name] ?? true) }))}
+                                className={`relative inline-flex h-8 w-14 items-center rounded-full transition-all duration-300 ease-in-out ${(onlineStatuses[u.name] ?? true) ? 'bg-emerald-500 hover:bg-emerald-600' : 'bg-muted hover:bg-muted/80 border border-border'}`}
+                              >
+                                <span className="sr-only">Toggle Online Status</span>
+                                <span
+                                  className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-sm transition-transform duration-300 ease-in-out ${(onlineStatuses[u.name] ?? true) ? 'translate-x-[26px]' : 'translate-x-1'}`}
+                                />
+                              </button>
+                              <span className={`text-fluid-sm font-black uppercase tracking-widest ${(onlineStatuses[u.name] ?? true) ? 'text-emerald-600' : 'text-muted-foreground'}`}>{(onlineStatuses[u.name] ?? true) ? 'Online' : 'Offline'}</span>
+                            </div>
+                          </div>
                         </div>
                       </div>
                       <div className="w-full md:w-96 h-80">
                         <ResponsiveContainer width="100%" height="100%">
                           <PieChart>
                             <Pie data={Object.entries(u.projects).filter(([_, h]) => h > 0).map(([n, h]) => ({ name: n, value: h }))} cx="50%" cy="50%" innerRadius={70} outerRadius={100} paddingAngle={8} dataKey="value" animationBegin={0}>
-                                {Object.keys(u.projects).map((_, index) => (
-                                  <Cell 
-                                    key={index} 
-                                    fill={['#f97316', '#10b981', '#fb923c', '#34d399', '#ea580c', '#059669'][index % 6]} 
-                                    stroke="transparent" 
-                                  />
-                                ))}
+                              {Object.keys(u.projects).map((_, index) => (
+                                <Cell
+                                  key={index}
+                                  fill={['#f97316', '#10b981', '#fb923c', '#34d399', '#ea580c', '#059669'][index % 6]}
+                                  stroke="transparent"
+                                />
+                              ))}
                             </Pie>
-                            <Tooltip 
-                              contentStyle={{ 
-                                borderRadius: '12px', 
-                                border: 'none', 
+                            <Tooltip
+                              contentStyle={{
+                                borderRadius: '12px',
+                                border: 'none',
                                 boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)',
                                 background: 'hsl(var(--card))',
                                 color: 'hsl(var(--card-foreground))'
@@ -527,7 +539,7 @@ function KpiItem({ label, value, icon, color, onEdit, isEditing, metricValue, se
   const bgClasses = parts.filter((p: string) => p.startsWith('bg-') || p.startsWith('border-')).join(' ');
 
   return (
-    <motion.div 
+    <motion.div
       whileHover={{ scale: 1.05, boxShadow: "0px 10px 20px rgba(0,0,0,0.1)", y: -2 }}
       transition={{ type: "spring", stiffness: 300, damping: 20 }}
       className={`group ${bgClasses} ${textClasses} border rounded-2xl p-4 flex items-center gap-4 relative transition-colors shadow-sm`}
@@ -537,8 +549,8 @@ function KpiItem({ label, value, icon, color, onEdit, isEditing, metricValue, se
         <p className="text-fluid-xs font-black uppercase tracking-widest opacity-60 mb-0.5">{label}</p>
         {isEditing ? (
           isSelect ? (
-            <Select 
-              defaultValue={metricValue} 
+            <Select
+              defaultValue={metricValue}
               onValueChange={(val) => {
                 setMetricValue(val);
                 // Call onSave immediately since selection is final for dropdowns

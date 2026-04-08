@@ -1,27 +1,44 @@
 # Insight Dashboard - Project Governance & Resource Allocation
 
 ![Banner](https://img.shields.io/badge/Status-Active-emerald?style=for-the-badge)
-![Tech](https://img.shields.io/badge/Built%20With-React%20%2B%20FastAPI-blue?style=for-the-badge)
+![Tech](https://img.shields.io/badge/Built%20With-React%20%2B%20FastAPI%20%2B%20SQLite-blue?style=for-the-badge)
 ![Aesthetics](https://img.shields.io/badge/Design-Premium%20Aesthetic-violet?style=for-the-badge)
 
-A high-performance, real-time analytics dashboard designed for enterprise project management. It enables seamless resource allocation, team timesheet logging, and dynamic KPI monitoring with a focus on visual clarity and user experience.
+A high-performance, real-time analytics dashboard designed for enterprise project management. It enables seamless resource allocation, team timesheet logging, Task management, and dynamic KPI monitoring with a focus on visual clarity and user experience.
 
 ---
 
 ## 🌟 Executive Summary
 
-The **Insight Dashboard** serves as a "control tower" for project leads and team members. It transforms raw resource data into actionable insights through a dual-perspective interface:
+The **Insight Dashboard** serves as a "control tower" for project leads and team members. It transforms raw resource data into actionable insights through a multi-perspective interface:
 - **User-Centric**: Focused on individual performance, timesheets, and personal project allocations.
 - **Project-Centric**: Focused on overall delivery, budget burn, timeline health, and team composition.
+- **Task-Centric**: Dedicated task tracking, assignment routing, and dynamic metric calculations based purely on "In Progress" or "Completed" tasks.
+
+---
+
+## 📑 Application Views & Pages
+
+The application is structured into four primary interactive views, easily accessible via the main dashboard tabs:
+
+1. **User View**: 
+   The default landing page providing a grid-based dossier of all team members. It displays their technical designations, overarching project allocations, and individual performance metrics.
+2. **Project View**:
+   A high-level governance layer dedicated to tracking specific initiatives. It showcases the health of business deliverables, tracking expected workload vs. actual recorded capacity, team compositions, and the core tech stacks involved.
+3. **Task View**:
+   A granular interactive spreadsheet detailing specific sprint tasks, assignment to members, allocated hour estimates, priorities (High/Medium/Low), and completion status tracking.
+4. **Dashboard Charts (Analytics)**:
+   Located beneath the primary views, this dynamic layout visualizes dataset trends globally utilizing Gantt charts, customized pie graphs, and progression trackers powered by real-time filters.
 
 ---
 
 ## 🚀 Key Features
 
 ### 1. Dynamic Project Governance
+- **Single-Port Architecture**: Fully integrated serving structure where the FastAPI backend securely serves the built React frontend on a unified port.
 - **Self-Healing Data**: Rename or delete users/projects globally; all references across the dashboard are updated instantly.
 - **Timeline Velocity**: Automated tracking of project maturity based on Start/End dates.
-- **Budget Monitoring**: Real-time tracking of "Planned vs. Burned" hours.
+- **Dynamic Task Budgeting**: Real-time tracking of "Planned vs. Burned" hours directly calculated from assigned task completion.
 
 ### 2. Member DNA & KPI Management
 - **Custom Performance Metrics**: Add any numeric or qualitative metric (e.g., "Velocity", "Bug Count") on-the-fly.
@@ -29,13 +46,13 @@ The **Insight Dashboard** serves as a "control tower" for project leads and team
 - **Inline Editing**: A "Pro" editing experience—click any text to modify it instantly with real-time state sync.
 
 ### 3. Execution Balance Visualizations
-- **Orange & Green Analytics**: Custom-themed Pie Charts (powered by Recharts) visualize project workload and KPI distribution.
+- **Interactive Charts**: Custom-themed Pie Charts and dynamic Gantt chart visualizers (powered by Recharts) visualize project workload and task distribution.
 - **Dynamic Legends**: Context-aware tooltips and legends for deep-dive analysis.
 - **Progressive Animations**: Smooth, hardware-accelerated transitions that make the data feel "alive."
 
-### 4. Enterprise Timesheet System
-- **Range-Based Logging**: Calculate hours from "Start" to "End" times automatically.
-- **Identity Persistence**: Restricted views and local authentication simulations for member privacy.
+### 4. Enterprise Data Intelligence
+- **Intelligent syncing**: The **"Sync Intelligence"** engine natively pulls the latest analytics from the SQLite data source to hydrate your views.
+- **File Upload Parsing**: Seamlessly drag and drop Excel tracking sheets to instantly parse bulk rows into the dashboard UI.
 
 ---
 
@@ -43,20 +60,16 @@ The **Insight Dashboard** serves as a "control tower" for project leads and team
 
 ### Frontend Ecosystem
 - **Core**: React 18 + Vite (for sub-second HMR).
-- **Type Safety**: strict TypeScript implementation across all data models (`DashboardData`, `ProjectMetrics`, `UserProfile`).
+- **Type Safety**: Strict TypeScript implementation across all data models (`DashboardData`, `ProjectMetrics`, `UserProfile`).
 - **Styling**: Tailwind CSS with a custom-engineered **Dual-Mode Design System** (responsive dark/light support via HSL variables).
 - **Components**: Optimized Shadcn UI & Radix UI primitives.
-- **Charts**: Recharts (Customized with specialized HSL tokens for Orange/Green aesthetics).
+- **Charts**: Recharts (Customized with specialized HSL tokens for aesthetics) and custom dynamic visualizers.
 
-### Data Flow
-1. **Ingestion**: Client-side Excel/CSV parsing via `XLSX` with robust column mapping and data cleaning.
-2. **State Management**: Centralized React state with `useCallback` optimizations to prevent redundant re-renders on high-density grids.
-3. **Visualization**: Real-time transformation of project metrics into formatted chart data with automated "No Data" fallback states.
-
-### Backend Infrastructure
-- **API Engine**: **FastAPI (Python)** for high-performance, asynchronous data handling.
-- **Persistence**: Hybrid approach utilizing local JSON state for rapid prototyping and future-ready SQLite relational integration.
-- **Auto-Documentation**: Integrated Swagger UI for API endpoint discovery and testing.
+### Backend Infrastructure & Data Flow
+- **API Engine**: **FastAPI (Python)** for high-performance data handling.
+- **Asset Serving**: The FastAPI application is configured to mount static assets generated by Vite, effectively serving the entire application through `http://localhost:8000/`.
+- **Database Architecture**: SQLite integration natively persists user data, project metadata, and tasks via `dashboard.db`. 
+- **Auto-Documentation**: Integrated Swagger UI (`/docs`) for API endpoint discovery and testing.
 
 ---
 
@@ -65,13 +78,14 @@ The **Insight Dashboard** serves as a "control tower" for project leads and team
 ```bash
 ├── frontend/             # React Application
 │   ├── src/
-│   │   ├── components/   # UI & Dashboard Sub-components
+│   │   ├── components/   # UI & Dashboard Sub-components (User, Project, Task views)
 │   │   ├── lib/          # Excel Parser & Core Data Logic
 │   │   ├── pages/        # Main Dashboard Layouts
 │   │   └── index.css     # Global Design System (HSL Tokens)
 ├── backend/              # FastAPI Application
-│   ├── main.py           # Core API Endpoints
-│   └── dashboard_data.json # Persistent System State
+│   ├── main.py           # Core API Endpoints & Static File Mounter
+│   ├── init_db.py        # Database bootstrapping from raw CSVs
+│   └── dashboard.db      # SQLite persistent storage
 └── README.md             # This Documentation
 ```
 
@@ -79,35 +93,53 @@ The **Insight Dashboard** serves as a "control tower" for project leads and team
 
 ## 📦 Installation & Setup
 
-1. **Clone & Install**:
+1. **Clone & Setup Environment**:
    ```bash
+   # Navigate to frontend and install packages
    cd frontend
    npm install
+
+   # Navigate to backend and setup python environment
+   cd ../backend
+   python -m venv .venv
+   # Windows: .\.venv\Scripts\activate
+   # Mac/Linux: source .venv/bin/activate
+   pip install -r requirements.txt
    ```
 
-2. **Development Mode**:
+2. **Initialize the Database**:
+   *(Ensure you run this inside your active virtual environment)*
    ```bash
-   npm run dev
+   cd backend
+   python init_db.py
    ```
 
-3. **Production Build**:
+3. **Build the Production Frontend**:
    ```bash
+   cd frontend
    npm run build
    ```
+
+4. **Run the Unified Application**:
+   ```bash
+   cd backend
+   python main.py
+   ```
+   > The dashboard is now live at: **http://localhost:8000/**
 
 ---
 
 ## 📝 Governance & Rules
 - **Unique Identifiers**: The system uses `name` as the primary key for both Users and Projects.
 - **Data Integrity**: All cross-references (e.g., User A assigned to Project B) are maintained via global state handlers to ensure zero data fragmentation.
-- **Visual Standards**: All charts and cards must adhere to the **Orange/Green/Primary** design tokens defined in `index.css`.
+- **Unified Client-Server Fetching**: The `API_BASE` in the client interface connects locally using relative requests (`/api/...`) adapting accurately to deployment environments.
 
 ---
 
 ## 🚩 Future Roadmap
-- [ ] **SQL Integration**: Moving from JSON-based file persistence to a structured PostgreSQL/SQLite relational model.
 - [ ] **Export Engine**: PDF/Excel generation for weekly governance report meetings.
 - [ ] **Role-Based ACL**: Granular permissions for Admins vs. Project Owners.
+- [ ] **External SSO**: Implementation of enterprise single sign-on protocols.
 
 ---
 *Created with focus on visual excellence and technical precision.*
