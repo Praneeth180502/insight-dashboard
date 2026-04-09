@@ -1,4 +1,4 @@
-import { CheckCircle2, Flag, CalendarDays, Hash, BarChart4, Users, Plus, X, Globe, FileText, Building, UserCheck, Briefcase, Check, Pencil, Clock, Zap, Trash2, PieChart as PieIcon } from "lucide-react";
+import { CheckCircle2, Flag, CalendarDays, Hash, BarChart4, Users, Plus, X, Globe, FileText, Building, UserCheck, Briefcase, Check, Pencil, Clock, Zap, Trash2, PieChart as PieIcon, ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 import { motion } from 'framer-motion';
 import { Progress } from "@/components/ui/progress";
@@ -29,31 +29,172 @@ function ProjectTasksSection({ tasks }: { tasks: NonNullable<DashboardData['proj
   const [filter, setFilter] = useState("All");
   const [hoveredTask, setHoveredTask] = useState<typeof tasks[0] | null>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const [windowWeeks, setWindowWeeks] = useState(4);
+  const [windowOffset, setWindowOffset] = useState(0); // offset in weeks from project start
+  const [isExpanded, setIsExpanded] = useState(false);
 
+  // ── Constants ────────────────────────────────────────────────────
+  const ROW_HEIGHT = 38;
+  const LABEL_WIDTH = 170;
+  const BAR_HEIGHT = 24;
+  const WEEK_MS = 7 * 24 * 3600 * 1000;
+
+  // Status priority — used ONLY for the table below, never for the Gantt
+  const statusPriority: Record<string, number> = {
+    "Not Started": 1,
+    "In Progress": 2,
+    "Completed": 3,
+  };
+
+  // ── Derived data ─────────────────────────────────────────────────
   const filteredTasks = tasks.filter(t => filter === "All" || t.status === filter);
 
-  // Timeline logic
-  const validTasks = filteredTasks.filter(t => t.startDate && t.endDate);
-  const minTime = validTasks.length > 0 ? Math.min(...validTasks.map(t => new Date(t.startDate).getTime())) : 0;
-  const maxTime = validTasks.length > 0 ? Math.max(...validTasks.map(t => new Date(t.endDate).getTime())) : 0;
-  const timeSpan = maxTime - minTime;
+  // Gantt: sorted CHRONOLOGICALLY only (professional order)
+  const allValidTasks = filteredTasks
+    .filter(t => t.startDate && t.endDate)
+    .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
 
+  const projectMinTime = allValidTasks.length > 0
+    ? Math.min(...allValidTasks.map(t => new Date(t.startDate).getTime()))
+    : Date.now();
+  const projectMaxTime = allValidTasks.length > 0
+    ? Math.max(...allValidTasks.map(t => new Date(t.endDate).getTime()))
+    : Date.now() + WEEK_MS;
+  const projectSpan = Math.max(projectMaxTime - projectMinTime, WEEK_MS);
+  const totalWeeks = Math.ceil(projectSpan / WEEK_MS);
+
+  // Window bounds
+  const maxOffset = Math.max(0, totalWeeks - windowWeeks);
+  const clampedOffset = Math.min(windowOffset, maxOffset);
+  const windowStartTime = projectMinTime + clampedOffset * WEEK_MS;
+  const windowEndTime = windowStartTime + windowWeeks * WEEK_MS;
+  const windowSpan = windowEndTime - windowStartTime;
+
+  const shiftWindow = (delta: number) =>
+    setWindowOffset(prev => Math.max(0, Math.min(maxOffset, prev + delta)));
+
+  // Tasks visible in current window (overlap with window range)
+  const windowTasks = allValidTasks.filter(t => {
+    const tStart = new Date(t.startDate).getTime();
+    const tEnd = new Date(t.endDate).getTime();
+    return tEnd > windowStartTime && tStart < windowEndTime;
+  });
+
+  // Ticks for windowed view (one per week + 1)
+  const windowTicks = Array.from({ length: windowWeeks + 1 }, (_, i) => {
+    const ts = windowStartTime + (i / windowWeeks) * windowSpan;
+    return {
+      label: new Date(ts).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }),
+      pct: (i / windowWeeks) * 100,
+    };
+  });
+
+  // Ticks for expanded view
+  const expandTicks = Array.from({ length: 8 }, (_, i) => {
+    const ts = projectMinTime + (i / 7) * projectSpan;
+    return {
+      label: new Date(ts).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }),
+      pct: (i / 7) * 100,
+    };
+  });
+
+  // ── Helpers ───────────────────────────────────────────────────────
+  const getBarProps = (t: typeof tasks[0], startRef: number, spanRef: number) => {
+    const tStart = new Date(t.startDate).getTime();
+    const tEnd = new Date(t.endDate).getTime();
+    const rawLeft = ((tStart - startRef) / spanRef) * 100;
+    const rawRight = ((tEnd - startRef) / spanRef) * 100;
+    const leftPct = Math.max(0, rawLeft);
+    const rightPct = Math.min(100, rawRight);
+    const widthPct = Math.max(0.8, rightPct - leftPct);
+    return { leftPct, widthPct };
+  };
+
+  const barColorClass = (status: string) => {
+    if (status === "Completed") return "bg-blue-500 text-white";
+    if (status === "In Progress") return "bg-emerald-500 text-white";
+    if (status === "Not Started") return "bg-amber-400 text-white";
+    return "bg-primary/80 text-white";
+  };
+
+  // Shared row renderer (used for both windowed and expanded views)
+  const renderRows = (
+    taskList: typeof tasks,
+    startRef: number,
+    spanRef: number,
+    ticks: { label: string; pct: number }[]
+  ) =>
+    taskList.map((t, idx) => {
+      const { leftPct, widthPct } = getBarProps(t, startRef, spanRef);
+      if (widthPct <= 0) return null;
+      const barCls = barColorClass(t.status);
+      return (
+        <div
+          key={t.id}
+          className={`flex items-center border-b border-border/20 last:border-none ${idx % 2 === 0 ? "bg-muted/10" : "bg-background"}`}
+          style={{ height: ROW_HEIGHT }}
+        >
+          {/* Label */}
+          <div
+            className="shrink-0 px-4 flex items-center border-r border-border/20 h-full"
+            style={{ width: LABEL_WIDTH }}
+          >
+            <div className="flex flex-col min-w-0">
+              <span className="text-[11px] font-bold text-foreground truncate" title={t.taskName}>
+                {t.taskName}
+              </span>
+              <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground/60 leading-none">
+                {t.status}
+              </span>
+            </div>
+          </div>
+
+          {/* Bar track */}
+          <div className="relative flex-1 h-full flex items-center px-2">
+            {ticks.map((tick, i) => (
+              <div
+                key={i}
+                className="absolute top-0 bottom-0 border-l border-dashed border-border/20 pointer-events-none"
+                style={{ left: `${tick.pct}%` }}
+              />
+            ))}
+            <div
+              className={`absolute rounded-md ${barCls} flex items-center shadow-sm hover:brightness-110 transition-all cursor-pointer hover:shadow-md z-10`}
+              style={{ left: `${leftPct}%`, width: `max(8px, ${widthPct}%)`, height: BAR_HEIGHT }}
+              onMouseEnter={e => { setHoveredTask(t); setMousePos({ x: e.clientX, y: e.clientY }); }}
+              onMouseMove={e => setMousePos({ x: e.clientX, y: e.clientY })}
+              onMouseLeave={() => setHoveredTask(null)}
+            >
+              {widthPct > 8 && (
+                <span className="text-[9px] font-black truncate px-2 leading-none select-none">
+                  {t.taskName}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    });
+
+  // ── JSX ───────────────────────────────────────────────────────────
   return (
     <div className="p-8 border-t border-border/40 bg-card/50">
+      {/* Section header + filter pills */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <h3 className="text-xl font-black text-foreground flex items-center gap-2">
           <Zap className="h-5 w-5 text-primary" />
-          Project Tasks & Timeline
+          Project Tasks &amp; Timeline
         </h3>
         <div className="flex bg-muted/60 p-1 rounded-2xl overflow-x-auto shadow-inner border border-border/40">
           {["All", "Not Started", "In Progress", "Completed"].map(status => (
             <button
               key={status}
               onClick={() => setFilter(status)}
-              className={`px-5 py-2.5 rounded-xl font-bold text-xs whitespace-nowrap transition-all duration-300 ${filter === status
-                  ? 'bg-primary text-primary-foreground shadow-md scale-[1.02]'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-background/50'
-                }`}
+              className={`px-5 py-2.5 rounded-xl font-bold text-xs whitespace-nowrap transition-all duration-300 ${
+                filter === status
+                  ? "bg-primary text-primary-foreground shadow-md scale-[1.02]"
+                  : "text-muted-foreground hover:text-foreground hover:bg-background/50"
+              }`}
             >
               {status}
             </button>
@@ -61,155 +202,189 @@ function ProjectTasksSection({ tasks }: { tasks: NonNullable<DashboardData['proj
         </div>
       </div>
 
-      {/* Timeline View */}
-      <div className="bg-background border border-border rounded-2xl p-6 mb-6 shadow-sm overflow-x-auto">
-        <div className="flex items-center justify-between mb-4">
-          <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Gantt Timeline</h4>
-          <div className="flex items-center gap-3 text-[9px] font-black uppercase tracking-wider">
-            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-blue-500 inline-block" />Completed</span>
-            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-emerald-500 inline-block" />In Progress</span>
-            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-amber-500 inline-block" />Not Started</span>
-            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm bg-primary inline-block" />Other</span>
+      {/* ── Windowed Gantt ── */}
+      <div className="bg-background border border-border rounded-2xl mb-6 shadow-sm overflow-hidden">
+        {/* Controls bar */}
+        <div className="flex items-center justify-between px-4 py-2.5 border-b border-border/50 bg-muted/20 flex-wrap gap-2">
+          {/* Navigation */}
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => shiftWindow(-1)}
+              disabled={clampedOffset === 0}
+              className="p-1.5 rounded-lg border border-border/60 hover:bg-muted disabled:opacity-25 disabled:cursor-not-allowed transition-all"
+              title="Previous period"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <span className="text-[10px] font-black text-muted-foreground min-w-[120px] text-center">
+              {new Date(windowStartTime).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}
+              {" – "}
+              {new Date(windowEndTime).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}
+            </span>
+            <button
+              onClick={() => shiftWindow(1)}
+              disabled={clampedOffset >= maxOffset}
+              className="p-1.5 rounded-lg border border-border/60 hover:bg-muted disabled:opacity-25 disabled:cursor-not-allowed transition-all"
+              title="Next period"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {/* Right controls */}
+          <div className="flex items-center gap-2">
+            {/* Week window selector */}
+            <div className="flex items-center gap-0.5 bg-muted/60 p-0.5 rounded-xl border border-border/40">
+              {[2, 3, 4, 6, 8].map(w => (
+                <button
+                  key={w}
+                  onClick={() => {
+                    setWindowWeeks(w);
+                    setWindowOffset(prev => Math.min(prev, Math.max(0, totalWeeks - w)));
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition-all ${
+                    windowWeeks === w
+                      ? "bg-primary text-primary-foreground shadow"
+                      : "text-muted-foreground hover:text-foreground hover:bg-background/50"
+                  }`}
+                >
+                  {w}W
+                </button>
+              ))}
+            </div>
+
+            {/* Legend */}
+            <div className="hidden sm:flex items-center gap-2 text-[9px] font-black uppercase tracking-wider ml-1">
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-blue-500 inline-block" />Done</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-emerald-500 inline-block" />WIP</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-amber-400 inline-block" />Todo</span>
+            </div>
+
+            {/* Expand button */}
+            <button
+              onClick={() => setIsExpanded(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border text-[10px] font-black uppercase tracking-wider hover:bg-primary hover:text-primary-foreground hover:border-primary transition-all ml-1"
+              title="Expand full pipeline"
+            >
+              <Maximize2 className="h-3 w-3" />
+              Expand
+            </button>
           </div>
         </div>
 
-        {validTasks.length === 0 ? (
-          <div className="py-10 text-center text-xs text-muted-foreground font-black uppercase tracking-wider italic">No timeline data for current filter</div>
-        ) : (() => {
-          // Assign each task a swim lane (row) using a greedy algorithm
-          const PADDING_PX = 24;
-          const ROW_HEIGHT = 44; // px per lane
-          const BAR_HEIGHT = 32;
-
-          // Build lanes: each lane tracks the rightmost `left + width` (in %) so far
-          const lanes: number[] = []; // stores end-percent of last task in each lane
-          const taskLanes: number[] = validTasks.map(t => {
-            const tStart = new Date(t.startDate).getTime();
-            const tEnd = new Date(t.endDate).getTime();
-            const leftPct = timeSpan === 0 ? 0 : ((tStart - minTime) / timeSpan) * 100;
-            const widthPct = timeSpan === 0 ? 100 : Math.max(2, ((tEnd - tStart) / timeSpan) * 100);
-            const endPct = leftPct + widthPct;
-
-            // Find the first lane where this task fits (with a small gap buffer)
-            let laneIdx = lanes.findIndex(laneEnd => laneEnd + 1.5 <= leftPct);
-            if (laneIdx === -1) {
-              laneIdx = lanes.length;
-              lanes.push(endPct);
-            } else {
-              lanes[laneIdx] = endPct;
-            }
-            return laneIdx;
-          });
-
-          const totalRows = lanes.length;
-          const containerHeight = totalRows * ROW_HEIGHT + 24; // extra for date axis
-
-          // Generate date axis ticks (5 evenly spaced)
-          const TICK_COUNT = 5;
-          const ticks = Array.from({ length: TICK_COUNT }, (_, i) => {
-            const ts = minTime + (timeSpan / (TICK_COUNT - 1)) * i;
-            const d = new Date(ts);
-            return {
-              label: d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }),
-              pct: ((ts - minTime) / timeSpan) * 100,
-            };
-          });
-
-          return (
-            <div
-              className="relative w-full min-w-[600px]"
-              style={{ height: containerHeight }}
-            >
-              {/* Row stripe backgrounds */}
-              {Array.from({ length: totalRows }).map((_, i) => (
-                <div
-                  key={i}
-                  className={`absolute left-0 right-0 rounded-lg ${i % 2 === 0 ? 'bg-muted/20' : ''}`}
-                  style={{ top: i * ROW_HEIGHT, height: ROW_HEIGHT }}
-                />
-              ))}
-
-              {/* Vertical grid lines */}
-              {ticks.map((tick, i) => (
-                <div
-                  key={i}
-                  className="absolute top-0 bottom-6 border-l border-dashed border-border/40"
-                  style={{ left: `calc(${tick.pct}% + ${PADDING_PX}px)` }}
-                />
-              ))}
-
-              {/* Task bars */}
-              {validTasks.map((t, idx) => {
-                const tStart = new Date(t.startDate).getTime();
-                const tEnd = new Date(t.endDate).getTime();
-                const leftPct = timeSpan === 0 ? 0 : ((tStart - minTime) / timeSpan) * 100;
-                const widthPct = timeSpan === 0 ? 100 : Math.max(2, ((tEnd - tStart) / timeSpan) * 100);
-                const lane = taskLanes[idx];
-
-                let colorClass = "bg-primary text-primary-foreground";
-                if (t.status === "Completed") colorClass = "bg-blue-500 text-white";
-                else if (t.status === "In Progress") colorClass = "bg-emerald-500 text-white";
-                else if (t.status === "Not Started") colorClass = "bg-amber-500 text-white";
-
-                const topPx = lane * ROW_HEIGHT + (ROW_HEIGHT - BAR_HEIGHT) / 2;
-
-                return (
-                  <div
-                    key={t.id}
-                    className={`absolute rounded-lg ${colorClass} flex items-center cursor-pointer hover:z-50 shadow-sm hover:shadow-md transition-all hover:brightness-110`}
-                    style={{
-                      top: topPx,
-                      height: BAR_HEIGHT,
-                      left: `calc(${leftPct}% + ${PADDING_PX}px)`,
-                      width: `max(24px, calc(${widthPct}% - ${PADDING_PX * 2}px))`,
-                    }}
-                    onMouseEnter={(e) => {
-                      setHoveredTask(t);
-                      setMousePos({ x: e.clientX, y: e.clientY });
-                    }}
-                    onMouseMove={(e) => setMousePos({ x: e.clientX, y: e.clientY })}
-                    onMouseLeave={() => setHoveredTask(null)}
-                  >
-                    {widthPct > 12 && (
-                      <span className="text-[9px] font-black truncate px-2.5 leading-none">{t.taskName}</span>
-                    )}
-                  </div>
-                );
-              })}
-
-              {/* Date axis */}
-              <div
-                className="absolute left-0 right-0 flex"
-                style={{ top: totalRows * ROW_HEIGHT + 4 }}
+        {/* Date tick header */}
+        <div className="flex items-center border-b border-border/30 bg-muted/10 py-2">
+          <div className="shrink-0 px-4" style={{ width: LABEL_WIDTH }}>
+            <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Task</span>
+          </div>
+          <div className="relative flex-1 h-5 pr-2">
+            {windowTicks.map((tick, i) => (
+              <span
+                key={i}
+                className="absolute text-[9px] font-black text-muted-foreground -translate-x-1/2 whitespace-nowrap"
+                style={{ left: `${tick.pct}%` }}
               >
-                {ticks.map((tick, i) => (
+                {tick.label}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Rows */}
+        {allValidTasks.length === 0 ? (
+          <div className="py-10 text-center text-xs text-muted-foreground font-black uppercase tracking-wider italic">
+            No timeline data for current filter
+          </div>
+        ) : windowTasks.length === 0 ? (
+          <div className="py-8 text-center text-xs text-muted-foreground italic">
+            No tasks in this period — use <span className="font-black">← →</span> to navigate or{" "}
+            <button onClick={() => setIsExpanded(true)} className="underline font-black hover:text-primary">
+              Expand
+            </button>{" "}
+            to view all.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <div className="min-w-[560px]">
+              {renderRows(windowTasks, windowStartTime, windowSpan, windowTicks)}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ── Expanded full-pipeline modal ── */}
+      {isExpanded && (
+        <div
+          className="fixed inset-0 z-[9998] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 md:p-8"
+          onClick={e => { if (e.target === e.currentTarget) setIsExpanded(false); }}
+        >
+          <div className="bg-card border border-border rounded-3xl shadow-2xl w-full max-w-7xl max-h-[90vh] flex flex-col overflow-hidden">
+            {/* Expanded header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-border/50 bg-muted/20 shrink-0">
+              <div className="flex items-center gap-3">
+                <Zap className="h-5 w-5 text-primary" />
+                <h3 className="text-lg font-black">Full Pipeline</h3>
+                <span className="text-[10px] font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
+                  {allValidTasks.length} tasks
+                </span>
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="hidden sm:flex items-center gap-3 text-[9px] font-black uppercase tracking-wider">
+                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-blue-500 inline-block" />Done</span>
+                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-emerald-500 inline-block" />WIP</span>
+                  <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-amber-400 inline-block" />Todo</span>
+                </div>
+                <button
+                  onClick={() => setIsExpanded(false)}
+                  className="p-2 rounded-xl border border-border hover:bg-muted transition-all"
+                  title="Close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Tick header for expanded view */}
+            <div className="flex items-center border-b border-border/30 bg-muted/10 py-2 shrink-0">
+              <div className="shrink-0 px-4" style={{ width: LABEL_WIDTH }}>
+                <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Task</span>
+              </div>
+              <div className="relative flex-1 h-5 pr-4">
+                {expandTicks.map((tick, i) => (
                   <span
                     key={i}
                     className="absolute text-[9px] font-black text-muted-foreground -translate-x-1/2 whitespace-nowrap"
-                    style={{ left: `calc(${tick.pct}% + ${PADDING_PX}px)` }}
+                    style={{ left: `${tick.pct}%` }}
                   >
                     {tick.label}
                   </span>
                 ))}
               </div>
             </div>
-          );
-        })()}
-      </div>
 
-      {/* Fixed-position tooltip — renders outside all overflow containers */}
+            {/* Scrollable rows */}
+            <div className="overflow-y-auto overflow-x-auto flex-1">
+              <div className="min-w-[800px]">
+                {renderRows(allValidTasks, projectMinTime, projectSpan, expandTicks)}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Tooltip ── */}
       {hoveredTask && (
         <div
-          className="fixed z-[9999] bg-foreground text-background text-xs p-3.5 rounded-xl shadow-2xl w-[240px] pointer-events-none transition-opacity duration-150"
+          className="fixed z-[9999] bg-foreground text-background text-xs p-3.5 rounded-xl shadow-2xl w-[240px] pointer-events-none"
           style={{
             left: mousePos.x + 14,
             top: mousePos.y - 10,
-            // Clamp to right edge of viewport
-            transform: mousePos.x + 254 > window.innerWidth ? 'translateX(calc(-100% - 28px))' : 'none',
+            transform: mousePos.x + 254 > window.innerWidth ? "translateX(calc(-100% - 28px))" : "none",
           }}
         >
-          <div className="absolute top-3 -left-1.5 w-3 h-3 bg-foreground rotate-45"
-            style={{ display: mousePos.x + 254 > window.innerWidth ? 'none' : 'block' }}
+          <div
+            className="absolute top-3 -left-1.5 w-3 h-3 bg-foreground rotate-45"
+            style={{ display: mousePos.x + 254 > window.innerWidth ? "none" : "block" }}
           />
           <p className="font-black text-sm mb-2 pb-2 border-b border-background/20">{hoveredTask.taskName}</p>
           <div className="space-y-1.5 font-medium text-[11px]">
@@ -226,14 +401,14 @@ function ProjectTasksSection({ tasks }: { tasks: NonNullable<DashboardData['proj
               <span className="font-bold text-emerald-400">{hoveredTask.hoursAllocated}h</span>
             </p>
             <p className="flex justify-between items-center">
-              <span className="opacity-60">Duration</span>
+              <span className="opacity-60">Start → End</span>
               <span className="font-bold text-[10px]">{hoveredTask.startDate} → {hoveredTask.endDate}</span>
             </p>
           </div>
         </div>
       )}
 
-
+      {/* ── Task Table (status-priority sorted) ── */}
       <div className="bg-background border border-border rounded-xl overflow-hidden shadow-sm max-h-[400px] overflow-y-auto">
         <table className="w-full text-left text-sm whitespace-nowrap">
           <thead className="bg-muted text-muted-foreground uppercase font-black tracking-[0.2em] text-[9px] sticky top-0 z-10 shadow-sm">
@@ -247,29 +422,46 @@ function ProjectTasksSection({ tasks }: { tasks: NonNullable<DashboardData['proj
           </thead>
           <tbody className="divide-y divide-border/40 font-medium">
             {filteredTasks.length === 0 ? (
-              <tr><td colSpan={5} className="px-6 py-10 text-center text-muted-foreground font-medium italic">No tasks match the active filter criteria.</td></tr>
+              <tr>
+                <td colSpan={5} className="px-6 py-10 text-center text-muted-foreground font-medium italic">
+                  No tasks match the active filter criteria.
+                </td>
+              </tr>
             ) : (
-              filteredTasks.map(t => (
-                <tr key={t.id} className="hover:bg-muted/40 transition-colors group">
-                  <td className="px-6 py-3.5 text-foreground font-bold flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary/50 group-hover:bg-primary transition-colors" />
-                    {t.taskName}
-                  </td>
-                  <td className="px-6 py-3.5">
-                    <span className={`px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider border ${t.status === 'Completed' ? 'bg-blue-500/10 text-blue-600 border-blue-500/20' :
-                        t.status === 'In Progress' ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' :
-                          'bg-amber-500/10 text-amber-600 border-amber-500/20'
+              [...filteredTasks]
+                .sort((a, b) => {
+                  const pd = (statusPriority[a.status] || 99) - (statusPriority[b.status] || 99);
+                  if (pd !== 0) return pd;
+                  return new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
+                })
+                .map(t => (
+                  <tr key={t.id} className="hover:bg-muted/40 transition-colors group">
+                    <td className="px-6 py-3.5 text-foreground font-bold flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary/50 group-hover:bg-primary transition-colors" />
+                      {t.taskName}
+                    </td>
+                    <td className="px-6 py-3.5">
+                      <span className={`px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider border ${
+                        t.status === "Completed"
+                          ? "bg-blue-500/10 text-blue-600 border-blue-500/20"
+                          : t.status === "In Progress"
+                          ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                          : "bg-amber-500/10 text-amber-600 border-amber-500/20"
                       }`}>
-                      {t.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-3.5 text-muted-foreground">{t.assignedTo || "—"}</td>
-                  <td className="px-6 py-3.5 text-muted-foreground text-[11px] font-bold"><span className="opacity-70">{t.startDate}</span> <span className="mx-1 text-border">→</span> <span className="opacity-70">{t.endDate}</span></td>
-                  <td className="px-6 py-3.5 text-right font-black text-emerald-600/90 dark:text-emerald-400">
-                    {t.hoursAllocated ? `${t.hoursAllocated}h` : "0h"}
-                  </td>
-                </tr>
-              ))
+                        {t.status}
+                      </span>
+                    </td>
+                    <td className="px-6 py-3.5 text-muted-foreground">{t.assignedTo || "—"}</td>
+                    <td className="px-6 py-3.5 text-muted-foreground text-[11px] font-bold">
+                      <span className="opacity-70">{t.startDate}</span>
+                      <span className="mx-1 text-border">→</span>
+                      <span className="opacity-70">{t.endDate}</span>
+                    </td>
+                    <td className="px-6 py-3.5 text-right font-black text-emerald-600/90 dark:text-emerald-400">
+                      {t.hoursAllocated ? `${t.hoursAllocated}h` : "0h"}
+                    </td>
+                  </tr>
+                ))
             )}
           </tbody>
         </table>
@@ -277,6 +469,8 @@ function ProjectTasksSection({ tasks }: { tasks: NonNullable<DashboardData['proj
     </div>
   );
 }
+
+
 
 interface Props {
   data: DashboardData;

@@ -43,6 +43,12 @@ export default function TaskView({ users = [] }: { users?: {name: string}[] }) {
     comments: ""
   });
 
+  const [expandedComments, setExpandedComments] = useState<Record<number, boolean>>({});
+
+  const toggleComment = (idx: number) => {
+    setExpandedComments(prev => ({ ...prev, [idx]: !prev[idx] }));
+  };
+
   const handleManualAdd = (e: React.FormEvent) => {
     e.preventDefault();
     setTasks(prev => [formData, ...prev]);
@@ -205,15 +211,7 @@ export default function TaskView({ users = [] }: { users?: {name: string}[] }) {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {tasks.map((task, idx) => (
             <div key={idx} className="group flex flex-col p-5 bg-card/50 backdrop-blur-sm border border-border/60 hover:border-primary/40 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300">
-              <div className="flex flex-col gap-4 h-full relative overflow-hidden">
-                {/* Delete button — visible on card hover */}
-                <button
-                  onClick={(e) => { e.stopPropagation(); handleDeleteTask(idx); }}
-                  className="absolute top-0 right-0 p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-all duration-200 text-muted-foreground hover:text-destructive hover:bg-destructive/10 z-10"
-                  title="Delete task"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+              <div className="flex flex-col gap-4 h-full relative">
                 {/* STRICT SINGLE LINE HEADER */}
                 <div className="flex flex-nowrap items-center gap-2 w-full overflow-hidden">
                   {task.task && (
@@ -239,13 +237,44 @@ export default function TaskView({ users = [] }: { users?: {name: string}[] }) {
                       <span className="whitespace-nowrap">{task.devName}</span>
                     </div>
                   )}
-                  {task.comments && (
-                    <div className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700/80 dark:text-blue-300/80 bg-blue-500/5 px-2.5 py-1 rounded-md border border-blue-500/10 h-fit flex-1 min-w-0">
-                      <MessageSquare className="h-3 w-3 text-blue-500 shrink-0" />
-                      <span className="truncate">{task.comments}</span>
-                    </div>
-                  )}
+                  
+                  <div className="flex items-center gap-1.5 ml-auto">
+                    {task.comments && (
+                      <button 
+                        onClick={() => toggleComment(idx)}
+                        className={`inline-flex items-center justify-center p-1.5 rounded-md border transition-all ${
+                          expandedComments[idx] 
+                          ? 'bg-blue-500 text-white border-blue-500 shadow-sm' 
+                          : 'bg-blue-500/5 text-blue-500 border-blue-500/20 hover:bg-blue-500/10'
+                        }`}
+                        title="View Comments"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    
+                    <button
+                      onClick={(e) => { e.stopPropagation(); handleDeleteTask(idx); }}
+                      className="p-1.5 rounded-md border border-destructive/20 bg-destructive/5 text-destructive hover:bg-destructive hover:text-white transition-all opacity-0 group-hover:opacity-100"
+                      title="Delete task"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
+
+                {/* Expanded Comment View */}
+                {expandedComments[idx] && task.comments && (
+                  <div className="animate-in slide-in-from-top-2 duration-300">
+                    <div className="p-3 bg-blue-500/5 border border-blue-500/10 rounded-xl relative">
+                      <div className="absolute top-0 left-4 -translate-y-1/2 w-2 h-2 bg-blue-50 dark:bg-slate-900 border-l border-t border-blue-500/10 rotate-45" />
+                      <p className="text-[10px] font-black uppercase tracking-widest text-blue-600/60 mb-1">Comment from Developer</p>
+                      <p className="text-xs font-medium text-blue-700/90 dark:text-blue-300/90 italic leading-relaxed">
+                        "{task.comments}"
+                      </p>
+                    </div>
+                  </div>
+                )}
 
                 {task.taskDescription && (
                   <div className="text-sm text-foreground/80 leading-relaxed bg-muted/20 p-4 rounded-xl border border-border/40 mt-auto flex-1">

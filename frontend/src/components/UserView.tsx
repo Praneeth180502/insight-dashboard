@@ -477,15 +477,15 @@ export default function UserView({
                             <p className="text-fluid-xs font-black text-muted-foreground uppercase mb-3">Status</p>
                             <div className="flex items-center gap-3">
                               <button
-                                onClick={() => setOnlineStatuses(prev => ({ ...prev, [u.name]: !(prev[u.name] ?? true) }))}
-                                className={`relative inline-flex h-8 w-14 items-center rounded-full transition-all duration-300 ease-in-out ${(onlineStatuses[u.name] ?? true) ? 'bg-emerald-500 hover:bg-emerald-600' : 'bg-muted hover:bg-red-500/80 border border-border'}`}
+                                onClick={() => setOnlineStatuses(prev => ({ ...prev, [u.name]: !(prev[u.name] ?? false) }))}
+                                className={`relative inline-flex h-8 w-14 items-center rounded-full transition-all duration-300 ease-in-out ${(onlineStatuses[u.name] ?? false) ? 'bg-emerald-500 hover:bg-emerald-600' : 'bg-red-500/80 border border-border'}`}
                               >
                                 <span className="sr-only">Toggle Online Status</span>
                                 <span
-                                  className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-sm transition-transform duration-300 ease-in-out ${(onlineStatuses[u.name] ?? true) ? 'translate-x-[26px]' : 'translate-x-1'}`}
+                                  className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-sm transition-transform duration-300 ease-in-out ${(onlineStatuses[u.name] ?? false) ? 'translate-x-[26px]' : 'translate-x-1'}`}
                                 />
                               </button>
-                              <span className={`text-fluid-sm font-black uppercase tracking-widest ${(onlineStatuses[u.name] ?? true) ? 'text-emerald-600' : 'text-muted-foreground'}`}>{(onlineStatuses[u.name] ?? true) ? 'Online' : 'Offline'}</span>
+                              <span className={`text-fluid-sm font-black uppercase tracking-widest ${(onlineStatuses[u.name] ?? false) ? 'text-emerald-600' : 'text-red-500'}`}>{(onlineStatuses[u.name] ?? false) ? 'Online' : 'Offline'}</span>
                             </div>
                           </div>
                         </div>
@@ -518,6 +518,151 @@ export default function UserView({
                       </div>
                     </div>
                   </div>
+
+                  {/* ── My Tasks ── */}
+                  {(() => {
+                    // Collect all tasks assigned to this user across all projects
+                    const userTasks = (data.projects || []).flatMap(p =>
+                      (p.tasks || []).filter(t =>
+                        t.assignedTo && t.assignedTo.toLowerCase().trim() === u.name.toLowerCase().trim()
+                      ).map(t => ({ ...t, projectName: t.projectName || p.name }))
+                    );
+
+                    if (userTasks.length === 0) return null;
+
+                    const statusPriority: Record<string, number> = {
+                      "Not Started": 1,
+                      "In Progress": 2,
+                      "Completed": 3,
+                    };
+
+                    const sortedTasks = [...userTasks].sort((a, b) => {
+                      const pd = (statusPriority[a.status] || 99) - (statusPriority[b.status] || 99);
+                      if (pd !== 0) return pd;
+                      return new Date(a.startDate || 0).getTime() - new Date(b.startDate || 0).getTime();
+                    });
+
+                    const counts = {
+                      notStarted: userTasks.filter(t => t.status === "Not Started").length,
+                      inProgress: userTasks.filter(t => t.status === "In Progress").length,
+                      completed:  userTasks.filter(t => t.status === "Completed").length,
+                    };
+
+                    return (
+                      <div className="border-t border-border/60 p-8">
+                        {/* Header */}
+                        <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
+                          <div className="flex items-center gap-3">
+                            <div className="p-2.5 bg-primary/10 rounded-2xl">
+                              <Clock className="h-5 w-5 text-primary" />
+                            </div>
+                            <div>
+                              <h4 className="text-fluid-lg font-black uppercase tracking-tight">My Tasks</h4>
+                              <p className="text-fluid-xs text-muted-foreground font-bold">{userTasks.length} total tasks across {new Set(userTasks.map(t => t.projectName)).size} projects</p>
+                            </div>
+                          </div>
+
+                          {/* Status summary pills */}
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-[10px] font-black uppercase text-amber-600">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block" />
+                              {counts.notStarted} Todo
+                            </span>
+                            <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-black uppercase text-emerald-600">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+                              {counts.inProgress} In Progress
+                            </span>
+                            <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-[10px] font-black uppercase text-blue-600">
+                              <span className="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block" />
+                              {counts.completed} Done
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Task table */}
+                        <div className="rounded-2xl border border-border overflow-hidden shadow-sm">
+                          <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
+                            <table className="w-full text-left text-sm whitespace-nowrap">
+                              <thead className="bg-muted text-muted-foreground uppercase font-black tracking-[0.18em] text-[9px] sticky top-0 z-10 shadow-sm">
+                                <tr>
+                                  <th className="px-5 py-3.5">Task</th>
+                                  <th className="px-5 py-3.5">Project</th>
+                                  <th className="px-5 py-3.5">Status</th>
+                                  <th className="px-5 py-3.5">Priority</th>
+                                  <th className="px-5 py-3.5">Timeline</th>
+                                  <th className="px-5 py-3.5 text-right">Hrs</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-border/40">
+                                {sortedTasks.map((t, idx) => (
+                                  <tr key={`${t.id}-${idx}`} className="hover:bg-muted/40 transition-colors group">
+                                    {/* Task name */}
+                                    <td className="px-5 py-3 font-bold text-foreground flex items-center gap-2 min-w-[160px]">
+                                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                        t.status === "Completed"   ? "bg-blue-500" :
+                                        t.status === "In Progress" ? "bg-emerald-500" :
+                                                                     "bg-amber-400"
+                                      }`} />
+                                      <span className="truncate max-w-[160px]" title={t.taskName}>{t.taskName}</span>
+                                    </td>
+
+                                    {/* Project */}
+                                    <td className="px-5 py-3 text-muted-foreground text-[11px] font-bold max-w-[130px]">
+                                      <span className="truncate block" title={t.projectName}>{t.projectName}</span>
+                                    </td>
+
+                                    {/* Status badge */}
+                                    <td className="px-5 py-3">
+                                      <span className={`px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-wider border ${
+                                        t.status === "Completed"
+                                          ? "bg-blue-500/10 text-blue-600 border-blue-500/20"
+                                          : t.status === "In Progress"
+                                          ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                                          : "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                                      }`}>
+                                        {t.status}
+                                      </span>
+                                    </td>
+
+                                    {/* Priority */}
+                                    <td className="px-5 py-3">
+                                      {t.priority ? (
+                                        <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider ${
+                                          t.priority.toLowerCase() === "high"   ? "bg-red-500/10 text-red-600" :
+                                          t.priority.toLowerCase() === "medium" ? "bg-orange-500/10 text-orange-600" :
+                                                                                   "bg-slate-500/10 text-slate-500"
+                                        }`}>
+                                          {t.priority}
+                                        </span>
+                                      ) : (
+                                        <span className="text-muted-foreground text-[10px]">—</span>
+                                      )}
+                                    </td>
+
+                                    {/* Timeline */}
+                                    <td className="px-5 py-3 text-[11px] font-bold text-muted-foreground whitespace-nowrap">
+                                      {t.startDate && t.endDate ? (
+                                        <>
+                                          <span className="opacity-70">{t.startDate}</span>
+                                          <span className="mx-1 text-border">→</span>
+                                          <span className="opacity-70">{t.endDate}</span>
+                                        </>
+                                      ) : "—"}
+                                    </td>
+
+                                    {/* Hours */}
+                                    <td className="px-5 py-3 text-right font-black text-emerald-600/90 dark:text-emerald-400">
+                                      {t.hoursAllocated ? `${t.hoursAllocated}h` : "—"}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
             </div>
