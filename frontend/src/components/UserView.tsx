@@ -477,15 +477,15 @@ export default function UserView({
                             <p className="text-fluid-xs font-black text-muted-foreground uppercase mb-3">Status</p>
                             <div className="flex items-center gap-3">
                               <button
-                                onClick={() => setOnlineStatuses(prev => ({ ...prev, [u.name]: !(prev[u.name] ?? true) }))}
-                                className={`relative inline-flex h-8 w-14 items-center rounded-full transition-all duration-300 ease-in-out ${(onlineStatuses[u.name] ?? true) ? 'bg-emerald-500 hover:bg-emerald-600' : 'bg-muted hover:bg-muted/80 border border-border'}`}
+                                onClick={() => setOnlineStatuses(prev => ({ ...prev, [u.name]: !(prev[u.name] ?? false) }))}
+                                className={`relative inline-flex h-8 w-14 items-center rounded-full transition-all duration-300 ease-in-out ${(onlineStatuses[u.name] ?? false) ? 'bg-emerald-500 hover:bg-emerald-600' : 'bg-muted hover:bg-muted/80 border border-border'}`}
                               >
                                 <span className="sr-only">Toggle Online Status</span>
                                 <span
-                                  className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-sm transition-transform duration-300 ease-in-out ${(onlineStatuses[u.name] ?? true) ? 'translate-x-[26px]' : 'translate-x-1'}`}
+                                  className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-sm transition-transform duration-300 ease-in-out ${(onlineStatuses[u.name] ?? false) ? 'translate-x-[26px]' : 'translate-x-1'}`}
                                 />
                               </button>
-                              <span className={`text-fluid-sm font-black uppercase tracking-widest ${(onlineStatuses[u.name] ?? true) ? 'text-emerald-600' : 'text-muted-foreground'}`}>{(onlineStatuses[u.name] ?? true) ? 'Online' : 'Offline'}</span>
+                              <span className={`text-fluid-sm font-black uppercase tracking-widest ${(onlineStatuses[u.name] ?? false) ? 'text-emerald-600' : 'text-muted-foreground'}`}>{(onlineStatuses[u.name] ?? false) ? 'Online' : 'Offline'}</span>
                             </div>
                           </div>
                         </div>
