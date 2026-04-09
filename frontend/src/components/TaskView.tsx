@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback } from "react";
 import * as XLSX from "xlsx";
 import { Upload, Clock, User, FileText, MessageSquare, Plus, Trash2 } from "lucide-react";
 import {
@@ -22,16 +22,11 @@ import {
 } from "@/components/ui/select";
 
 interface TaskCardData {
-  id?: number;
   task?: string;
   taskDescription?: string;
   time?: string;
   devName?: string;
   comments?: string;
-  projectName?: string;
-  status?: string;
-  startDate?: string;
-  endDate?: string;
   additionalData?: Record<string, any>;
 }
 
@@ -48,67 +43,14 @@ export default function TaskView({ users = [] }: { users?: {name: string}[] }) {
     comments: ""
   });
 
-  const fetchTasks = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("http://localhost:8000/api/tasks");
-      const data = await res.json();
-      if (data.tasks) {
-        const mapped = data.tasks.map((t: any) => ({
-          id: t.id,
-          task: t.taskName,
-          time: t.hoursAllocated ? String(t.hoursAllocated) : "0",
-          devName: t.assignedTo,
-          status: t.status,
-          projectName: t.projectName,
-          comments: `${t.status} - ${t.startDate} to ${t.endDate}`
-        }));
-        setTasks(mapped);
-      }
-    } catch (e) {
-      console.error("Failed to fetch tasks", e);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchTasks();
-  }, [fetchTasks]);
-
-  const handleManualAdd = async (e: React.FormEvent) => {
+  const handleManualAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      const res = await fetch("http://localhost:8000/api/tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          taskName: formData.task || "",
-          assignedTo: formData.devName || "",
-          hoursAllocated: parseFloat(formData.time || "0"),
-          status: "Not Started", 
-          startDate: new Date().toISOString().split('T')[0],
-          endDate: new Date(Date.now() + 86400000 * 7).toISOString().split('T')[0] // default +7 days
-        })
-      });
-      if (res.ok) {
-        await fetchTasks();
-      }
-    } catch (e) {
-      console.error(e);
-    }
+    setTasks(prev => [formData, ...prev]);
     setFormData({ task: "", taskDescription: "", time: "", devName: "", comments: "" });
     setIsAddOpen(false);
   };
 
-  const handleDeleteTask = async (idx: number, taskId?: number) => {
-    if (taskId) {
-      try {
-        await fetch(`http://localhost:8000/api/tasks/${taskId}`, { method: "DELETE" });
-      } catch (e) {
-        console.error("Failed to delete from DB", e);
-      }
-    }
+  const handleDeleteTask = (idx: number) => {
     setTasks(prev => prev.filter((_, i) => i !== idx));
   };
 
@@ -188,9 +130,9 @@ export default function TaskView({ users = [] }: { users?: {name: string}[] }) {
       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-6 bg-card border border-border/60 rounded-2xl shadow-sm">
         <div>
           <h2 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-primary/60">
-            Global Task Database
+            Task Import
           </h2>
-          <p className="text-muted-foreground mt-1">Manage all tasks sourced from the database or upload dynamically.</p>
+          <p className="text-muted-foreground mt-1">Upload a task sheet to generate cards dynamically.</p>
         </div>
         
         <div className="flex items-center gap-3">
@@ -266,7 +208,7 @@ export default function TaskView({ users = [] }: { users?: {name: string}[] }) {
               <div className="flex flex-col gap-4 h-full relative overflow-hidden">
                 {/* Delete button — visible on card hover */}
                 <button
-                  onClick={(e) => { e.stopPropagation(); handleDeleteTask(idx, task.id); }}
+                  onClick={(e) => { e.stopPropagation(); handleDeleteTask(idx); }}
                   className="absolute top-0 right-0 p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-all duration-200 text-muted-foreground hover:text-destructive hover:bg-destructive/10 z-10"
                   title="Delete task"
                 >

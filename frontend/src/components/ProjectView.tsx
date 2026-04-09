@@ -1,4 +1,5 @@
-import { CheckCircle2, Flag, CalendarDays, Hash, BarChart4, Users, Plus, X, Globe, FileText, Building, UserCheck, Briefcase, Check, Pencil, Clock, Zap, Trash2 } from "lucide-react";
+import { CheckCircle2, Flag, CalendarDays, Hash, BarChart4, Users, Plus, X, Globe, FileText, Building, UserCheck, Briefcase, Check, Pencil, Clock, Zap, Trash2, PieChart as PieIcon } from "lucide-react";
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 import { motion } from 'framer-motion';
 import { Progress } from "@/components/ui/progress";
 import {
@@ -29,15 +30,7 @@ function ProjectTasksSection({ tasks }: { tasks: NonNullable<DashboardData['proj
   const [hoveredTask, setHoveredTask] = useState<typeof tasks[0] | null>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
 
-  const statusOrder: Record<string, number> = {
-    "Not Started": 0,
-    "In Progress": 1,
-    "Completed": 2
-  };
-
-  const filteredTasks = tasks
-    .filter(t => filter === "All" || t.status === filter)
-    .sort((a, b) => (statusOrder[a.status] ?? 99) - (statusOrder[b.status] ?? 99));
+  const filteredTasks = tasks.filter(t => filter === "All" || t.status === filter);
 
   // Timeline logic
   const validTasks = filteredTasks.filter(t => t.startDate && t.endDate);
@@ -58,8 +51,8 @@ function ProjectTasksSection({ tasks }: { tasks: NonNullable<DashboardData['proj
               key={status}
               onClick={() => setFilter(status)}
               className={`px-5 py-2.5 rounded-xl font-bold text-xs whitespace-nowrap transition-all duration-300 ${filter === status
-                ? 'bg-primary text-primary-foreground shadow-md scale-[1.02]'
-                : 'text-muted-foreground hover:text-foreground hover:bg-background/50'
+                  ? 'bg-primary text-primary-foreground shadow-md scale-[1.02]'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-background/50'
                 }`}
             >
               {status}
@@ -264,8 +257,8 @@ function ProjectTasksSection({ tasks }: { tasks: NonNullable<DashboardData['proj
                   </td>
                   <td className="px-6 py-3.5">
                     <span className={`px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider border ${t.status === 'Completed' ? 'bg-blue-500/10 text-blue-600 border-blue-500/20' :
-                      t.status === 'In Progress' ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' :
-                        'bg-amber-500/10 text-amber-600 border-amber-500/20'
+                        t.status === 'In Progress' ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' :
+                          'bg-amber-500/10 text-amber-600 border-amber-500/20'
                       }`}>
                       {t.status}
                     </span>
@@ -494,8 +487,8 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
             <div
               key={p.name}
               className={`group flex items-center justify-between rounded-xl border p-2.5 cursor-pointer transition-all duration-300 hover:shadow-md ${isSelected
-                ? 'bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20'
-                : 'bg-card text-foreground border-border hover:border-primary/40 hover:bg-muted/50'
+                  ? 'bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20'
+                  : 'bg-card text-foreground border-border hover:border-primary/40 hover:bg-muted/50'
                 }`}
               onClick={() => onSelectProject && onSelectProject(isSelected ? null : p.name)}
             >
@@ -1217,8 +1210,102 @@ export default function ProjectView({ data, selectedProject, onSelectProject, on
                 </div>
               </div>
 
+              {/* BOTTOM Section: Data Insights & Visualization
+              <div className="mt-8 pt-8 border-t border-border">
+                <div className="bg-muted/30 rounded-2xl p-8 border border-border/50 shadow-sm transition-all hover:bg-muted/40">
+                  <div className="flex flex-col md:flex-row items-center justify-between gap-8">
+                    <div className="flex-1 space-y-4">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2.5 bg-primary/10 rounded-xl">
+                          <PieIcon className="h-6 w-6 text-primary" />
+                        </div>
+                        <div>
+                           <h4 className="text-lg font-black text-foreground uppercase tracking-wider">Execution Balance</h4>
+                           <p className="text-xs text-muted-foreground font-medium">Relative distribution of all tracked numeric project KPIs.</p>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4 mt-6">
+                         <div className="bg-background/80 rounded-lg p-3 border border-border shadow-xs">
+                           <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1">Status</p>
+                           <span className="text-xs font-bold text-foreground">{p.metrics.status || "N/A"}</span>
+                         </div>
+                         <div className="bg-background/80 rounded-lg p-3 border border-border shadow-xs">
+                           <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1">Burn Velocity</p>
+                           <span className="text-xs font-bold text-emerald-600">{p.metrics.manualPercent || 0}%</span>
+                         </div>
+                      </div>
+                    </div>
+                    
+                    <div className="w-full md:w-[350px] flex items-center justify-center">
+                      {(() => {
+                          const chartData = Object.entries(p.metrics)
+                              .filter(([key, value]) => 
+                                  typeof value === 'number' && 
+                                  !['manualPercent', 'totalStoryPts', 'estHours', 'storyPtsPercent', 'completion'].includes(key) &&
+                                  value > 0
+                              )
+                              .map(([name, value]) => ({ 
+                                  name: name === 'burnedStoryPts' ? 'SP' : name === 'hoursBurned' ? 'Hours' : name, 
+                                  value 
+                              }));
 
+                          if (chartData.length === 0) {
+                              return (
+                                  <div className="flex flex-col items-center justify-center py-12 text-center border-2 border-dashed border-muted-foreground/10 rounded-2xl bg-background/20 w-full">
+                                      <BarChart4 className="h-8 w-8 text-muted-foreground/20 mb-2" />
+                                      <p className="text-[10px] text-muted-foreground/30 font-black uppercase">No visual data available</p>
+                                  </div>
+                              );
+                          }
 
+                          const COLORS = [
+                            'hsl(var(--kpi-orange))', 
+                            'hsl(var(--kpi-green))', 
+                            '#f97316', 
+                            '#10b981', 
+                            '#ea580c', 
+                            '#059669'
+                          ];
+
+                          return (
+                              <div className="h-[280px] w-full">
+                                  <ResponsiveContainer width="100%" height="100%">
+                                      <PieChart>
+                                          <Pie
+                                              data={chartData}
+                                              cx="50%"
+                                              cy="50%"
+                                              innerRadius={65}
+                                              outerRadius={90}
+                                              paddingAngle={5}
+                                              dataKey="value"
+                                              animationDuration={1800}
+                                              animationBegin={0}
+                                          >
+                                              {chartData.map((entry, index) => (
+                                                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} className="stroke-background stroke-[4px] hover:stroke-[6px] transition-all cursor-pointer outline-none" />
+                                              ))}
+                                          </Pie>
+                                          <Tooltip 
+                                              contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold' }}
+                                              itemStyle={{ color: 'hsl(var(--foreground))' }}
+                                          />
+                                          <Legend 
+                                              verticalAlign="bottom" 
+                                              height={36}
+                                              iconType="circle"
+                                              iconSize={8}
+                                              formatter={(value) => <span className="text-[10px] font-black uppercase text-muted-foreground ml-1.5">{value}</span>}
+                                          />
+                                      </PieChart>
+                                  </ResponsiveContainer>
+                              </div>
+                          );
+                      })()}
+                    </div>
+                  </div>
+                </div>
+              </div> */}
 
               {/* NEW TASKS SECTION */}
               {p.tasks && p.tasks.length > 0 && (
